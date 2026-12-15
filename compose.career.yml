@@ -1,0 +1,94 @@
+name: ftsm-career
+x-java: &java
+  image: ftsm-career-java:local
+  restart: on-failure:3
+  depends_on:
+    mysql: {condition: service_healthy}
+    mq: {condition: service_healthy}
+  environment: &java-env
+    FTSM_MYSQL_HOST: mysql
+    FTSM_MYSQL_PASSWORD: ${CAREER_DB_PASSWORD:?run scripts/career.sh}
+    FTSM_SESSION_SECRET: ${CAREER_SESSION:?run scripts/career.sh}
+    FTSM_RABBITMQ_HOST: mq
+    FTSM_RABBITMQ_USER: career
+    FTSM_RABBITMQ_PASSWORD: ${CAREER_MQ_PASSWORD:?run scripts/career.sh}
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${CAREER_DB_PASSWORD}
+      MYSQL_ROOT_HOST: "%"
+    volumes:
+      - mysql-store:/var/lib/mysql
+      - ./docs/sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD","mysqladmin","ping","-h","127.0.0.1"]
+      interval: 4s
+      timeout: 3s
+      retries: 40
+  mq:
+    image: rabbitmq:3.13-alpine
+    hostname: mq
+    environment:
+      RABBITMQ_DEFAULT_USER: career
+      RABBITMQ_DEFAULT_PASS: ${CAREER_MQ_PASSWORD}
+    volumes: [mq-store:/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD","rabbitmq-diagnostics","-q","ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  user:
+    <<: *java
+    command: ["java","-jar","ftsm-user-0.1.0.jar"]
+  conversation:
+    <<: *java
+    command: ["java","-jar","ftsm-conversation-0.1.0.jar"]
+  knowledge:
+    <<: *java
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8103"]
+      interval: 4s
+      timeout: 3s
+      retries: 35
+    command: ["java","-jar","ftsm-knowledge-0.1.0.jar"]
+  gateway:
+    <<: *java
+    build: {context: ., dockerfile: deploy/java.Dockerfile}
+    command: ["java","-jar","ftsm-gateway-0.1.0.jar"]
+    environment:
+      <<: *java-env
+      FTSM_USER_URI: http://user:8101
+      FTSM_CONVERSATION_URI: http://conversation:8102
+      FTSM_KNOWLEDGE_URI: http://knowledge:8103
+      FTSM_RAG_URI: http://rag:8104
+    ports: ["127.0.0.1:${CAREER_PORT:-18080}:8080"]
+  rag:
+    image: ftsm-career-python:local
+    build: {context: ., dockerfile: deploy/python.Dockerfile}
+    depends_on:
+      mq: {condition: service_healthy}
+      knowledge: {condition: service_healthy}
+    environment:
+      FTSM_CAREER: "1"
+      FTSM_MQ_ENABLED: "1"
+      FTSM_RABBITMQ_URL: amqp://career:${CAREER_MQ_PASSWORD}@mq:5672/
+      FTSM_KNOWLEDGE_URL: http://knowledge:8103
+      FTSM_CONVERSATION_URI: http://conversation:8102
+      VERTEX_PROJECT_ID: ${VERTEX_PROJECT_ID:-}
+      VERTEX_LOCATION: ${VERTEX_LOCATION:-global}
+      GOOGLE_APPLICATION_CREDENTIALS: /run/google/adc.json
+    volumes:
+      - ./.runtime/career/data:/ftsm/data
+      - ./.runtime/career/chroma:/ftsm/chroma_db_ftsm
+      - ./results/v3_105:/ftsm/results/v3_105:ro
+      - ./.runtime/career/reports:/ftsm/reports
+      - ${CAREER_ADC:-./.runtime/career/no-adc}:/run/google/adc.json:ro
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8104/api/health')"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+volumes:
+  mysql-store:
+  mq-store:

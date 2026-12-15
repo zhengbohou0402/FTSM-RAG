@@ -1,0 +1,13 @@
+.orbit-info {
+  position:fixed;z-index:10000;pointer-events:none;box-sizing:border-box;
+  padding:12px 16px;border-radius:16px;background:#24272df7;color:#e4e9f2;
+  box-shadow:0 4px 20px #13284a24;font:13px/1.48 var(--ftsm-font);
+}
+.orbit-info strong { display:block;font-size:14px;font-weight:600;color:white;margin-bottom:4px }
+.vd .vd-orbit img {pointer-events:auto;cursor:help}
+.vd .vd-orbit img:focus-visible,.my-orbit-layer button:focus-visible{outline:2px solid #4285f4;outline-offset:4px}
+:is(.my-orbit-layer button,.vd .vd-orbit img):is(:hover,:focus-visible){animation-play-state:paused}
+@media(prefers-reduced-motion:no-preference){
+  .orbit-info{animation:orbit-in .14s ease-out}
+  @keyframes orbit-in{from{opacity:0}to{opacity:1}}
+}

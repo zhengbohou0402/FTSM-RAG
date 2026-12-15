@@ -9,9 +9,8 @@ async function getBaseUrl(): Promise<string> {
     // Desktop mode: ask the Tauri host which backend port it started.
     _baseUrl = await invoke<string>("get_server_url");
   } catch {
-    const location = window.location;
-    const isViteDevServer = ["5173", "5174"].includes(location.port);
-    _baseUrl = isViteDevServer ? "http://127.0.0.1:8000" : location.origin;
+    // Browser / Vite dev proxy / gateway mode: always use same-origin relative requests.
+    _baseUrl = window.location.origin;
   }
   return _baseUrl;
 }
@@ -121,11 +120,35 @@ export interface Conversation {
   messages?: Message[];
 }
 
+export interface ResponseMetrics {
+  language: string;
+  model: string;
+  totalMs: number;
+  firstTextMs?: number;
+  historyMs: number;
+  historyStore: string;
+  agentMs?: number;
+  finalResponseMs?: number;
+  cacheMs?: number;
+  cache: "hit" | "miss" | "bypass";
+  error?: boolean;
+  clientMs?: number;
+  searches: {
+    totalMs: number; chunks: number; preprocessMs: number; recallMs: number; fusionMs?: number;
+    embeddingMs?: number; vectorSearchMs?: number; bm25Ms?: number;
+    denseCount: number; bm25Count: number; rerankCandidates?: number; rerankProvider?: string;
+    rerankApplied?: boolean; rerankDegraded?: boolean; rerankMs?: number;
+  }[];
+}
+
 export interface Message {
+  metrics?: ResponseMetrics;
   role: "user" | "assistant";
   content: string;
   sources?: Source[];
   thinking?: string[];
+  thoughts?: string;
+  thinkingSeconds?: number;
 }
 
 export interface Source {
@@ -158,6 +181,7 @@ export interface TrainingStatus {
 }
 
 export interface KnowledgeStats {
+  ready_count?: number;
   document_count: number;
   manifest_records: number;
   total_chunks: number;
@@ -197,9 +221,12 @@ export interface SchedulerStatus {
 }
 
 export interface Settings {
-  dashscope_api_key: string;
-  dashscope_base_url: string;
+  backend?: string;
+  vertex_project_id?: string;
+  vertex_location?: string;
   chat_model_name: string;
+  embedding_model_name?: string;
+  rerank_model_name?: string;
 }
 
 export interface ModelsResponse {
@@ -211,15 +238,22 @@ export interface ModelsResponse {
 
 export async function streamChat(
   message: string,
-  conversationId: string | null
-): Promise<{ reader: ReadableStreamDefaultReader<Uint8Array>; conversationId: string }> {
+  conversationId: string | null,
+  model?: string
+): Promise<{ reader: ReadableStreamDefaultReader<Uint8Array>; conversationId: string; framed: boolean }> {
   await ensureSession();
   const base = await getBaseUrl();
+  const payload = JSON.stringify({
+    message,
+    conversation_id: conversationId,
+    with_metrics: true,
+    ...(model ? { model } : {}),
+  });
   let res = await fetch(`${base}/api/chat`, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message, conversation_id: conversationId }),
+    body: payload,
   });
   if (res.status === 401) {
     const recovered = await ensureSession(true);
@@ -228,7 +262,7 @@ export async function streamChat(
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message, conversation_id: conversationId }),
+        body: payload,
       });
     }
   }
@@ -237,7 +271,7 @@ export async function streamChat(
     throw new Error((body as { detail?: string }).detail || res.statusText);
   }
   const cid = res.headers.get("X-Conversation-Id") || "";
-  return { reader: res.body!.getReader(), conversationId: cid };
+  return { reader: res.body!.getReader(), conversationId: cid, framed: res.headers.get("Content-Type")?.includes("application/x-ndjson") ?? false };
 }
 
 // P0-3：全局配置写操作需要管理员密钥（本地开发把 key 存在 localStorage）
@@ -247,8 +281,13 @@ function adminHeaders(): Record<string, string> {
 }
 
 export const api = {
-  health: () => request<{ status: string }>("/api/health"),
-  configStatus: () => request<{ dashscope_configured: boolean }>("/api/config/status"),
+  evaluation: () => request<{runs: Array<{
+    mode:string; run:string; count:number; hits:number; full:number; source:number; answerable:number;
+    probes:number; refusals:number; mean:number; p90:number; mrr:number|null; failed:string[];
+    minimum:number|null; passed:boolean; bare?:number; paired?:{wins:number;losses:number;p:number}
+  }>}>("/api/evaluation/runs"),
+  health: () => request<{ status: string; chat_model_name?:string }>("/api/health"),
+  configStatus: () => request<{ configured: boolean; vertex_configured: boolean }>("/api/config/status"),
   chat: streamChat,
 
   // Conversations
@@ -262,11 +301,10 @@ export const api = {
   // Settings
   settings: {
     get: () => request<Settings>("/api/settings"),
-    save: (data: { dashscope_api_key: string; dashscope_base_url: string; chat_model_name: string }) =>
+    save: (data: { chat_model_name: string }) =>
       request<{ ok: boolean }>("/api/settings", { method: "POST", headers: adminHeaders(), body: JSON.stringify(data) }),
   },
-  models: (region?: string) =>
-    request<ModelsResponse>(`/api/models${region ? `?list_region=${region}` : ""}`),
+  models: () => request<ModelsResponse>("/api/models"),
 
   // Documents
   documents: {
@@ -318,6 +356,7 @@ export const api = {
 
   // Stats
   knowledge: {
+    indexStats: () => request<Pick<KnowledgeStats, "document_count" | "total_chunks" | "index_version" | "source_type_counts">>("/api/kb/stats"),
     stats: () => request<KnowledgeStats>("/api/knowledge/stats"),
     update: (reindex = true) => request<{ started: boolean; message: string; max_pages: number; reindex: boolean }>(
       `/api/knowledge/update?reindex=${reindex ? "true" : "false"}`,

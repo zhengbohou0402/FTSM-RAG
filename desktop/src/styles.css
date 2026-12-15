@@ -7,7 +7,7 @@
 
 html, body, #root {
   height: 100%;
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Helvetica Neue', 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+  font-family: var(--ftsm-font);
 }
 
 /* ── Sidebar ── */
@@ -1158,305 +1158,3349 @@ html, body, #root {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
-   Apple Liquid Glass —— 与网页端 /guide 同一套设计语言（2026-10-16）
-   ─────────────────────────────────────────────────────────────────────
-   原样式是 ChatGPT 绿 #10a37f + Ant Design 藏青 #2e6da4 的混搭，
-   与网页端的 teal 体系互不相干 ——「四不像」的三个来源之一。现在统一：
-
-     · 强调色 = Apple 系统蓝（浅色 #0071e3 / 深色 #0a84ff）
-     · 字体   = SF Pro（-apple-system），不再外链 Inter
-     · 中性色 = label / secondaryLabel / separator 三级
-     · 材质   = 玻璃只用于功能层（侧栏 / 顶栏 / 输入区 / 弹层），
-                内容层（消息区 / 管理页卡片）保持 standard material
-
-   注：Tauri 窗口本身不透明（tauri.conf.json 无 transparent），所以玻璃
-   折射的是本应用自己的环境光背景 —— 与网页端同一手法，不依赖窗口合成。
+   Google Gemini / Material Design 3 Theme
    ═══════════════════════════════════════════════════════════════════════ */
 
 :root {
-  --accent: #0071e3;
-  --accent-strong: #006edc;
-  --accent-text: #0066cc;
-  --accent-tint: rgba(0, 113, 227, 0.12);
-
-  --label: #1d1d1f;
-  --label-2: #6e6e73;
-  --label-3: #86868b;
-  --separator: #e5e5ea;
-  --surface: #ffffff;
-  --grouped: #f2f2f7;
-
-  /* 玻璃三变量：各功能面只改这三个值就能拉开档位 */
-  --g-blur: 30px;
-  --g-sat: 170%;
-  --g-fill: rgba(255, 255, 255, 0.62);
-  --g-line: rgba(60, 60, 67, 0.12);
-
-  --hairline: 1px;
-  --ease-out: cubic-bezier(0.32, 0.72, 0, 1);
-  --ease-std: cubic-bezier(0.4, 0, 0.2, 1);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.05);
-}
-
-@media (-webkit-min-device-pixel-ratio: 1.5), (min-resolution: 144dpi) {
-  :root { --hairline: 0.5px; }
+  --gm-bg: #ffffff;
+  --gm-surface: #f0f4f9;
+  --gm-surface-hover: #e4eaf2;
+  --gm-surface-active: #d3e3fd;
+  --gm-active-text: #041e49;
+  --gm-card-bg: #f0f4f9;
+  --gm-card-hover: #e6ecf5;
+  --gm-user-bubble: #e9eef6;
+  --gm-border: #dde3ea;
+  --gm-border-subtle: #e8edf3;
+  --gm-text: #1f1f1f;
+  --gm-text-2: #444746;
+  --gm-text-3: #747775;
+  --gm-accent: #0b57d0;
+  --gm-accent-hover: #0842a0;
+  --gm-accent-soft: #d3e3fd;
+  --gm-pill-bg: #ffffff;
+  --gm-code-bg: #f0f4f9;
+  --gm-shadow-focus: 0 2px 12px rgba(11, 87, 208, 0.14);
+  --gm-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.06);
 }
 
 [data-theme="dark"] {
-  --accent: #0a84ff;
-  --accent-strong: #409cff;
-  --accent-text: #409cff;
-  --accent-tint: rgba(10, 132, 255, 0.18);
-
-  --label: #f5f5f7;
-  --label-2: #a1a1a6;
-  --label-3: #8e8e93;
-  --separator: #38383a;
-  --surface: #1c1c1e;
-  --grouped: #000000;
-
-  --g-fill: rgba(44, 44, 46, 0.66);
-  --g-line: rgba(255, 255, 255, 0.12);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.42), 0 8px 24px rgba(0, 0, 0, 0.34);
+  --gm-bg: #131314;
+  --gm-surface: #1e1f20;
+  --gm-surface-hover: #282a2c;
+  --gm-surface-active: #004a77;
+  --gm-active-text: #c2e7ff;
+  --gm-card-bg: #1e1f20;
+  --gm-card-hover: #282a2c;
+  --gm-user-bubble: #282a2c;
+  --gm-border: #333537;
+  --gm-border-subtle: #282a2c;
+  --gm-text: #e3e3e3;
+  --gm-text-2: #c4c7c5;
+  --gm-text-3: #8e918f;
+  --gm-accent: #a8c7fa;
+  --gm-accent-hover: #8ab4f8;
+  --gm-accent-soft: #004a77;
+  --gm-pill-bg: #282a2c;
+  --gm-code-bg: #1e1f20;
+  --gm-shadow-focus: 0 2px 14px rgba(0, 0, 0, 0.45);
+  --gm-shadow-card: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
-/* ── 环境光：玻璃要有东西可折射才不像磨砂塑料（与 /guide 同一条光） ── */
-html, body, #root { height: 100%; }
+html, body, #root {
+  height: 100%;
+  font-family: var(--ftsm-font);
+}
 
 body {
-  background-color: #eef2f7;
-  background-image:
-    radial-gradient(1100px 760px at 10% -8%, rgba(186, 222, 255, 0.56) 0%, rgba(186, 222, 255, 0) 62%),
-    radial-gradient(1000px 680px at 96% 12%, rgba(212, 200, 255, 0.46) 0%, rgba(212, 200, 255, 0) 58%),
-    radial-gradient(920px 720px at 46% 108%, rgba(176, 236, 219, 0.44) 0%, rgba(176, 236, 219, 0) 60%),
-    linear-gradient(180deg, #f7f9fc 0%, #eaeef5 56%, #f1f4f9 100%);
-  background-attachment: fixed;
-  color: var(--label);
+  background: var(--gm-bg) !important;
+  color: var(--gm-text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-  accent-color: var(--accent);
-  -webkit-tap-highlight-color: transparent;
 }
 
-[data-theme="dark"] body {
-  background-color: #000000;
-  background-image:
-    radial-gradient(1100px 760px at 10% -8%, rgba(38, 68, 118, 0.55) 0%, rgba(38, 68, 118, 0) 62%),
-    radial-gradient(1000px 680px at 96% 12%, rgba(72, 56, 112, 0.45) 0%, rgba(72, 56, 112, 0) 58%),
-    linear-gradient(180deg, #151519 0%, #0d0d10 60%, #141418 100%);
+.gemini-shell,
+.chat-main {
+  background: var(--gm-bg) !important;
 }
 
-::selection { background: rgba(0, 113, 227, 0.2); color: var(--label); }
-
-/* antd Layout 全部让位给环境光 */
 .ant-layout,
-.ant-layout-header,
-.ant-layout-content,
-.ant-layout-sider { background: transparent !important; }
-
-/* ───────── 玻璃基元：功能层 ───────────────────────────────────────── */
-/* 侧栏与顶栏同一填充值 → 左上角拼成一块连续的 L 形材质（Apple 的
-   sidebar + toolbar 本来就是一体）。 */
-.chat-sidebar,
-.chat-header,
-.chat-footer {
-  position: relative;
-  isolation: isolate;
-  background-color: var(--g-fill) !important;
-  background-image: none !important;
-  -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)) brightness(1.04);
-          backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat)) brightness(1.04);
-  transition: background-color 0.3s var(--ease-std);
+.ant-layout-content {
+  background: transparent !important;
 }
 
-/* L 形连续：不画两段分隔线，只在侧栏右侧与顶栏下方各留一条 hairline，
-   交界处（顶栏左端 y=0..52）由同一材质自然拼合，无接缝。 */
+/* ── Sidebar (Gemini cool-grey drawer) ── */
 .chat-sidebar {
-  border-right: var(--hairline) solid var(--g-line) !important;
-  border-top: none !important;
-  border-bottom: none !important;
-}
-.chat-header {
-  border-bottom: var(--hairline) solid var(--g-line) !important;
+  background: var(--gm-surface) !important;
   border-right: none !important;
+  transition: width 0.2s cubic-bezier(0.2, 0, 0, 1), min-width 0.2s cubic-bezier(0.2, 0, 0, 1) !important;
 }
 
-/* 顶栏：Apple 工具栏 52pt + 标题 13px/600 */
-.chat-header { min-height: 52px; height: 52px !important; }
-.chat-header-title {
+.sidebar-top-bar {
+  display: flex;
+  align-items: center;
+  padding: 12px 14px 4px;
+  flex-shrink: 0;
+}
+
+.gemini-icon-btn {
+  color: var(--gm-text-2) !important;
+  width: 40px !important;
+  height: 40px !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+}
+
+.gemini-icon-btn:hover {
+  background: var(--gm-surface-hover) !important;
+  color: var(--gm-text) !important;
+}
+
+.sidebar-head {
+  padding: 10px 14px 14px;
+}
+
+.sidebar.is-collapsed .sidebar-head {
+  padding: 10px 0 14px;
+  display: flex;
+  justify-content: center;
+}
+
+.gemini-new-chat-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 18px 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--gm-surface-hover);
+  color: var(--gm-text-2);
+  font-family: inherit;
   font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.gemini-new-chat-btn.icon-only {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  justify-content: center;
+  background: transparent;
+}
+
+.gemini-new-chat-icon {
+  font-size: 16px;
+}
+
+.gemini-new-chat-btn:hover {
+  background: var(--gm-surface-active);
+  color: var(--gm-active-text);
+}
+
+.sidebar-section-label {
+  padding: 8px 18px 8px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: -0.012em;
-  color: var(--label);
+  color: var(--gm-text-2);
+  letter-spacing: 0.01em;
 }
 
-/* 侧栏：Apple 的中性选中态（蓝留给分段控件与主按钮） */
-.sidebar-item { border-radius: 8px; transition: background-color 0.12s var(--ease-std); }
-.sidebar-item.active .ant-typography { font-weight: 600; }
-.sidebar-list { padding: 0 10px; }
+.sidebar-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 10px;
+}
 
-/* 输入区：Apple 的输入框是「字段填充」，不是玻璃胶囊 ——
-   .chat-footer 已经是 Backdrop Root，里面的 backdrop-filter 只会采样父级背景，
-   属于无效嵌套，所以这里用填充色而不是再套一层玻璃。 */
-.composer {
-  background: rgba(120, 120, 128, 0.12);
-  border: var(--hairline) solid transparent;
-  border-radius: 20px;
-  box-shadow: none;
-  transition: background-color 0.2s var(--ease-std), box-shadow 0.2s var(--ease-std);
+.sidebar-empty {
+  padding: 12px 10px;
+  font-size: 13px;
+  color: var(--gm-text-3);
 }
-.composer:focus-within {
-  background: var(--surface);
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3.5px rgba(0, 113, 227, 0.26);
+
+.sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 8px 0 14px;
+  margin-bottom: 2px;
+  border-radius: 999px;
+  color: var(--gm-text-2);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
-[data-theme="dark"] .composer:focus-within {
-  box-shadow: 0 0 0 3.5px rgba(10, 132, 255, 0.34);
+
+.sidebar-item:hover {
+  background: var(--gm-surface-hover);
+  color: var(--gm-text);
 }
-.composer .ant-btn-primary {
-  background: var(--accent);
+
+.sidebar-item.active {
+  background: var(--gm-surface-active);
+  color: var(--gm-active-text);
+}
+
+.sidebar-item-icon {
+  font-size: 14px;
+  opacity: 0.78;
+  flex-shrink: 0;
+}
+
+.sidebar-item-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  color: inherit;
+}
+
+.sidebar-item.active .sidebar-item-title {
+  font-weight: 500;
+}
+
+.sidebar-item-delete {
+  opacity: 0;
+  border: none;
+  background: transparent;
+  padding: 4px;
   border-radius: 50%;
-  transition: background-color 0.18s var(--ease-std), transform 0.1s var(--ease-out);
-}
-.composer .ant-btn-primary:hover:not(:disabled) { background: var(--accent-strong); }
-.composer .ant-btn-primary:active:not(:disabled) { transform: scale(0.94); }
-
-.suggestion-chip {
-  border-radius: 999px !important;
-  border-color: var(--separator) !important;
-  background: rgba(255, 255, 255, 0.7) !important;
-  transition: background-color 0.18s var(--ease-std), border-color 0.18s var(--ease-std);
-}
-.suggestion-chip:hover:not(:disabled) {
-  background: #ffffff !important;
-  border-color: var(--accent) !important;
-  color: var(--accent-text) !important;
-}
-[data-theme="dark"] .suggestion-chip { background: rgba(44, 44, 46, 0.7) !important; }
-[data-theme="dark"] .suggestion-chip:hover:not(:disabled) { background: #2c2c2e !important; }
-
-.disclaimer { color: var(--label-3); }
-
-/* ───────── 浮层：Apple 里最该用玻璃的地方 ─────────────────────────── */
-/* antd v6 的 Modal 内层类名是 .ant-modal-container（不是 v5 的 -content） */
-.ant-modal-container,
-.ant-drawer-content,
-.ant-popover-inner,
-.ant-dropdown-menu,
-.ant-message-notice-content,
-.ant-tooltip-inner,
-.ant-select-dropdown {
-  background-color: var(--g-fill) !important;
-  -webkit-backdrop-filter: blur(40px) saturate(180%);
-          backdrop-filter: blur(40px) saturate(180%);
-  border: var(--hairline) solid rgba(255, 255, 255, 0.5);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.06) !important;
-}
-[data-theme="dark"] .ant-modal-container,
-[data-theme="dark"] .ant-drawer-content,
-[data-theme="dark"] .ant-popover-inner,
-[data-theme="dark"] .ant-dropdown-menu,
-[data-theme="dark"] .ant-message-notice-content,
-[data-theme="dark"] .ant-tooltip-inner,
-[data-theme="dark"] .ant-select-dropdown {
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3) !important;
-}
-/* Apple 的 sheet 会把背景压暗并轻微模糊（antd v6 已有 mask-blur 类，接上令牌） */
-.ant-modal-mask,
-.ant-drawer-mask {
-  background: rgba(0, 0, 0, 0.28) !important;
-  -webkit-backdrop-filter: blur(3px);
-          backdrop-filter: blur(3px);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gm-text-3);
+  transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
-/* ───────── 内容层：standard material（HIG：玻璃不进内容层） ───────── */
-.chat-content,
-.admin-panel,
-.settings-card,
-.manage-status-panel,
-.manage-cache-card,
-.stats-card,
-.pipeline,
-.pipeline-step,
-.source-type-row,
-.dash-info-card,
-.index-status-bar,
-.ant-card,
-.ant-upload-wrapper .ant-upload-drag {
-  background-color: var(--surface) !important;
-  background-image: none;
-  border: var(--hairline) solid var(--g-line) !important;
-  border-radius: 14px;
-  box-shadow: var(--shadow-card);
-  -webkit-backdrop-filter: none;
-          backdrop-filter: none;
+.sidebar-item:hover .sidebar-item-delete,
+.sidebar-item.active .sidebar-item-delete {
+  opacity: 1;
 }
-/* 内容区本身是整页底，不要卡片化 */
+
+.sidebar-item-delete:hover {
+  color: #b3261e;
+  background: rgba(179, 38, 30, 0.08);
+}
+
+.sidebar-foot-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px 14px;
+  margin-top: auto;
+}
+
+.sidebar-foot-nav.is-collapsed {
+  align-items: center;
+  padding: 8px 0 14px;
+}
+
+.sidebar-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--gm-text-2);
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-foot-nav.is-collapsed .sidebar-nav-row {
+  width: 40px;
+  padding: 0;
+  justify-content: center;
+}
+
+.sidebar-nav-row:hover {
+  background: var(--gm-surface-hover);
+  color: var(--gm-text);
+}
+
+.sidebar-nav-icon {
+  font-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chat-sidebar.is-mini-rail .sidebar-top-bar {
+  justify-content: center;
+  padding: 12px 0 4px;
+}
+
+/* ── Top Header (Minimalist 2026 Gemini Bar) ── */
+.chat-header {
+  background: var(--gm-bg) !important;
+  border-bottom: none !important;
+  height: 64px !important;
+  line-height: 64px !important;
+  padding: 0 22px !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.chat-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gemini-wordmark {
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--gm-text-2);
+  text-decoration: none;
+  line-height: 1;
+  transition: color 0.15s ease;
+}
+
+.gemini-wordmark:hover {
+  color: var(--gm-text);
+}
+
+.chat-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gemini-campus-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--gm-surface);
+  color: var(--gm-text-2);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.gemini-user-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #1a73e8 0%, #7c4dff 100%);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+/* ── Chat Content & Centered 2026 Gemini Welcome Stage ── */
 .chat-content {
-  background-color: transparent !important;
-  border: none !important;
-  border-radius: 0;
-  box-shadow: none;
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 24px 28px;
+  background: var(--gm-bg) !important;
 }
-/* 胶囊/标签/徽标这类小件保留零边框观感 */
-.stats-card { border-left-width: 3px; }
-.index-status-bar { background-color: var(--accent-tint) !important; border-color: transparent !important; }
 
-/* 次级控件：控件层用 Apple 的填充色，不做投影 */
-.section-kicker,
-.page-kicker { color: var(--label-2); letter-spacing: 0.06em; }
+.chat-content-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 24px 56px;
+}
 
-/* ───────── Apple 式覆盖滚动条 ─────────────────────────────────────── */
-.chat-content::-webkit-scrollbar,
-.sidebar-list::-webkit-scrollbar,
-.manage-doc-list::-webkit-scrollbar,
-.ant-drawer-body::-webkit-scrollbar { width: 11px; height: 11px; }
-.chat-content::-webkit-scrollbar-track,
-.sidebar-list::-webkit-scrollbar-track,
-.manage-doc-list::-webkit-scrollbar-track,
-.ant-drawer-body::-webkit-scrollbar-track { background: transparent; }
-.chat-content::-webkit-scrollbar-thumb,
-.sidebar-list::-webkit-scrollbar-thumb,
-.manage-doc-list::-webkit-scrollbar-thumb,
-.ant-drawer-body::-webkit-scrollbar-thumb {
-  background-color: rgba(0, 0, 0, 0.2);
-  border: 3px solid transparent;
-  background-clip: content-box;
+.gemini-centered-stage {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 24px;
+}
+
+.gemini-greeting-block {
+  padding: 0 8px;
+}
+
+.gemini-greeting-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--gm-text-2);
+  margin-bottom: 6px;
+}
+
+.gemini-hero-heading {
+  margin: 0;
+  font-size: clamp(28px, 3.8vw, 40px);
+  font-weight: 500;
+  line-height: 1.18;
+  letter-spacing: -0.028em;
+  color: var(--gm-text);
+}
+
+.gemini-centered-composer {
+  width: 100%;
+}
+
+.gemini-welcome-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.gemini-welcome-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--gm-border-subtle);
+  background: var(--gm-surface);
+  color: var(--gm-text);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.gemini-welcome-pill:hover:not(:disabled) {
+  background: var(--gm-surface-hover);
+  border-color: var(--gm-border);
+  transform: translateY(-1px);
+}
+
+.gemini-welcome-pill:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pill-icon {
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.pill-icon.tint-blue { color: #1a73e8; }
+.pill-icon.tint-purple { color: #9334e6; }
+.pill-icon.tint-teal { color: #129eaf; }
+.pill-icon.tint-amber { color: #e37400; }
+.pill-icon.tint-green { color: #188038; }
+.pill-icon.tint-rose { color: #d93025; }
+
+.chat-thread {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+/* ── Messages (Gemini Stream + Sparkle Avatar) ── */
+.message-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto 26px;
+}
+
+.message-user {
+  justify-content: flex-end;
+}
+
+.message-user .message-bubble {
+  background: var(--gm-user-bubble);
+  color: var(--gm-text);
+  border-radius: 20px 20px 6px 20px;
+  max-width: min(74%, 600px);
+  padding: 11px 18px;
+}
+
+.message-user .ant-typography {
+  color: var(--gm-text);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.assistant-avatar {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+}
+
+.gemini-sparkle.spinning {
+  animation: gemini-spin 2.2s linear infinite;
+}
+
+@keyframes gemini-spin {
+  0% { transform: rotate(0deg) scale(0.95); }
+  50% { transform: rotate(180deg) scale(1.08); }
+  100% { transform: rotate(360deg) scale(0.95); }
+}
+
+.message-assistant .message-bubble {
+  flex: 1;
+  min-width: 0;
+  color: var(--gm-text);
+  font-size: 15px;
+  line-height: 1.72;
+}
+
+.markdown-body {
+  font-family: var(--ftsm-font);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--gm-text);
+}
+
+.markdown-body code {
+  background: var(--gm-code-bg);
+  color: var(--gm-text);
+}
+
+.markdown-body th,
+.markdown-body td {
+  border-color: var(--gm-border);
+}
+
+.markdown-body th {
+  background: var(--gm-surface);
+}
+
+.process-pill {
+  background: var(--gm-surface);
+  border: 1px solid var(--gm-border-subtle);
+  color: var(--gm-accent);
   border-radius: 999px;
 }
+
+/* ── Gemini Web-Style Borderless Thinking Accordion ── */
+.thinking-accordion {
+  margin-bottom: 10px;
+}
+
+.thinking-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 6px;
+  margin-left: -6px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--gm-text-2);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.thinking-toggle:hover {
+  background: var(--gm-surface);
+  color: var(--gm-text);
+}
+
+.thinking-accordion.is-live .thinking-toggle {
+  color: var(--gm-text);
+}
+
+.thinking-chevron {
+  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.75;
+}
+
+.thinking-panel {
+  margin-top: 6px;
+  margin-left: 2px;
+  padding: 2px 0 4px 16px;
+  border-left: 1.5px solid var(--gm-border);
+  background: transparent;
+}
+
+.thinking-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.thinking-steps:last-child {
+  margin-bottom: 0;
+}
+
+.thinking-step-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--gm-text-3);
+}
+
+.thinking-step-icon {
+  color: var(--gm-accent);
+  display: inline-flex;
+  align-items: center;
+  font-size: 12.5px;
+}
+
+.thinking-prose {
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--gm-text-2);
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.thinking-prose p {
+  margin: 0 0 8px 0;
+}
+
+.thinking-prose p:last-child {
+  margin-bottom: 0;
+}
+
+.thinking-prose ul,
+.thinking-prose ol {
+  margin: 4px 0 8px 0;
+  padding-left: 18px;
+}
+
+.thinking-prose strong {
+  color: var(--gm-text);
+  font-weight: 600;
+}
+
+.thinking-placeholder {
+  font-style: italic;
+  color: var(--gm-text-3);
+}
+
+/* ── Answer Footer Action Bar (Gemini Web Style) ── */
+.answer-action-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.answer-action-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--gm-text-2);
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.answer-action-btn:hover {
+  background: var(--gm-surface);
+  color: var(--gm-text);
+}
+
+.answer-action-btn.active {
+  background: var(--gm-surface-active);
+  color: var(--gm-active-text);
+}
+
+.answer-meta-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  margin-left: 4px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.answer-meta-badge.cache-badge {
+  background: var(--gm-surface);
+  color: var(--gm-accent);
+}
+
+.answer-sources-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  margin-left: 4px;
+  border: 1px solid var(--gm-border-subtle);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--gm-text-2);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.answer-sources-pill:hover,
+.answer-sources-pill.open {
+  background: var(--gm-surface);
+  border-color: var(--gm-border);
+  color: var(--gm-text);
+}
+
+.pill-caret {
+  font-size: 9px;
+  opacity: 0.75;
+}
+
+.sources-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.source-card-gemini {
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--gm-surface);
+  border: 1px solid var(--gm-border-subtle);
+}
+
+.source-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+/* ── Composer (Authentic 2026 Gemini Floating White Shadowed Box) ── */
+.chat-footer {
+  background: var(--gm-bg) !important;
+  border-top: none !important;
+  padding: 8px 24px 16px;
+}
+
+.composer-wrap {
+  max-width: 760px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 16px 14px 12px 22px;
+  border: 1px solid var(--gm-border);
+  border-radius: 28px;
+  background: var(--gm-bg);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.03);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+[data-theme="dark"] .composer {
+  background: var(--gm-surface);
+  border-color: #3c4043;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.36);
+}
+
+.composer:focus-within {
+  border-color: #c2cad4;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.09), 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+
+[data-theme="dark"] .composer:focus-within {
+  border-color: #5f6368;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+}
+
+.composer textarea {
+  font-size: 15.5px !important;
+  line-height: 24px !important;
+  color: var(--gm-text) !important;
+  padding: 2px 4px !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  resize: none !important;
+}
+
+.composer textarea::placeholder {
+  color: var(--gm-text-3) !important;
+}
+
+.composer-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.composer-toolbar-left,
+.composer-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.composer-icon-action {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gm-text-2);
+  font-size: 16px;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.composer-icon-action:hover {
+  background: var(--gm-surface);
+  color: var(--gm-text);
+}
+
+.composer-tool-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--gm-text-2);
+  cursor: default;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.composer-tool-pill:hover {
+  background: var(--gm-surface);
+  color: var(--gm-text);
+}
+
+.composer-model-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--gm-text-2);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.composer-model-trigger:hover {
+  background: var(--gm-surface);
+  color: var(--gm-text);
+}
+
+.composer-model-caret {
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.gemini-send-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: var(--gm-surface-hover);
+  color: var(--gm-text-3);
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: not-allowed;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.gemini-send-btn.ready {
+  background: var(--gm-text);
+  color: var(--gm-bg);
+  cursor: pointer;
+}
+
+.gemini-send-btn.ready:hover {
+  opacity: 0.88;
+  transform: scale(1.03);
+}
+
+.disclaimer {
+  margin: 0;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--gm-text-3);
+}
+
+/* ── Admin / Manage / Dashboard / Settings Material Harmonization ── */
+/* ── Gemini Secondary Pages (Workspace Shell & Material Cards) ── */
+.gemini-back-chat-btn,
+.gemini-nav-link,
+.gemini-brand-link {
+  text-decoration: none;
+}
+
+.gemini-subpage-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 14px 18px;
+}
+
+.gemini-foot-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--gm-text-2);
+}
+
+.gemini-breadcrumb-pill {
+  cursor: default;
+}
+
+.gemini-subpage-content {
+  padding: 8px 28px 56px;
+  overflow-y: auto;
+  background: var(--gm-bg) !important;
+}
+
+.gemini-subpage-container {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+.gemini-subpage-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+  padding-top: 8px;
+}
+
+.gemini-subpage-title {
+  margin: 0 0 6px;
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  background: linear-gradient(74deg, #1f1f1f 0%, #0b57d0 55%, #7c3aed 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+[data-theme="dark"] .gemini-subpage-title {
+  background: linear-gradient(74deg, #e3e3e3 0%, #a8c7fa 55%, #c58af9 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.gemini-subpage-subtitle {
+  margin: 0;
+  font-size: 14px;
+  color: var(--gm-text-2);
+  max-width: 680px;
+}
+
+.gemini-subpage-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-kicker {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gm-text-3) !important;
+}
+
+.gemini-surface-card {
+  background: var(--gm-surface);
+  border: 1px solid var(--gm-border-subtle);
+  border-radius: 20px;
+  box-shadow: none;
+}
+
+.gemini-card-pad {
+  padding: 20px 22px;
+}
+
+.manage-status-panel {
+  background: var(--gm-surface) !important;
+  border: 1px solid var(--gm-border-subtle) !important;
+  border-radius: 20px !important;
+  padding: 20px 22px !important;
+  margin-bottom: 22px;
+  box-shadow: none !important;
+}
+
+.manage-upload.ant-upload-wrapper .ant-upload-drag {
+  background: var(--gm-bg) !important;
+  border: 1.5px dashed var(--gm-border) !important;
+  border-radius: 16px !important;
+}
+
+.manage-upload.ant-upload-wrapper .ant-upload-drag:hover {
+  border-color: var(--gm-accent) !important;
+}
+
+.manage-upload-title {
+  color: var(--gm-text) !important;
+}
+
+.manage-upload-hint {
+  color: var(--gm-text-2) !important;
+}
+
+.manage-cache-card {
+  background: var(--gm-bg) !important;
+  border: 1px solid var(--gm-border-subtle) !important;
+  border-radius: 16px !important;
+  box-shadow: none !important;
+}
+
+.manage-cache-card p {
+  color: var(--gm-text-2);
+}
+
+.manage-doc-icon {
+  background: var(--gm-bg);
+  color: var(--gm-accent);
+  border-radius: 12px;
+}
+
+.manage-doc-title {
+  color: var(--gm-text);
+  font-weight: 600;
+}
+
+.manage-doc-item .ant-list-item-meta-description,
+.manage-doc-meta {
+  color: var(--gm-text-2) !important;
+}
+
+/* Gemini Stats Cards */
+.gemini-stats-card {
+  background: var(--gm-surface) !important;
+  border: 1px solid var(--gm-border-subtle) !important;
+  border-left-width: 1px !important;
+  border-radius: 18px !important;
+  padding: 18px 20px !important;
+  min-height: 108px;
+  box-shadow: none !important;
+  transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+.gemini-stats-card:hover {
+  background: var(--gm-surface-hover) !important;
+  box-shadow: none !important;
+  transform: translateY(-1px);
+}
+
+.gemini-stats-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.gemini-stats-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.gemini-stats-card .stats-card-label {
+  color: var(--gm-text-2);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.gemini-stats-card .stats-card-value {
+  color: var(--gm-text);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin-bottom: 4px;
+}
+
+.gemini-stats-sub {
+  font-size: 12px !important;
+  color: var(--gm-text-3) !important;
+}
+
+/* Gemini Status Badges */
+.status-badge {
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.gemini-status-running { background: #fef3c7; color: #92400e; }
+.gemini-status-idle { background: var(--gm-surface-hover); color: var(--gm-text-2); }
+.gemini-status-error { background: #fce8e6; color: #b3261e; }
+.gemini-status-success { background: #e6f4ea; color: #146c2e; }
+
+[data-theme="dark"] .gemini-status-running { background: rgba(255, 183, 77, 0.16); color: #ffb74d; }
+[data-theme="dark"] .gemini-status-error { background: rgba(242, 184, 181, 0.16); color: #f2b8b5; }
+[data-theme="dark"] .gemini-status-success { background: rgba(109, 213, 140, 0.16); color: #6dd58c; }
+
+/* Pipeline Steps in Dashboard */
+.pipeline {
+  background: var(--gm-surface) !important;
+  border: 1px solid var(--gm-border-subtle) !important;
+  border-radius: 20px !important;
+  padding: 16px !important;
+  box-shadow: none !important;
+}
+
+.pipeline-step {
+  background: var(--gm-bg) !important;
+  border: 1px solid var(--gm-border-subtle) !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+}
+
+.pipeline-step-icon {
+  background: var(--gm-accent-soft) !important;
+  border-color: transparent !important;
+  color: var(--gm-accent) !important;
+}
+
+.pipeline-step-label {
+  color: var(--gm-text) !important;
+}
+
+.pipeline-step-sub {
+  color: var(--gm-text-2) !important;
+}
+
+.source-type-row {
+  background: var(--gm-bg) !important;
+  border: 1px solid var(--gm-border-subtle) !important;
+  border-radius: 12px !important;
+  color: var(--gm-text);
+  box-shadow: none !important;
+}
+
+.info-grid strong {
+  color: var(--gm-text);
+}
+
+.settings-card {
+  border-radius: 20px !important;
+  box-shadow: none !important;
+}
+
+.settings-stack > section {
+  border-bottom-color: var(--gm-border-subtle) !important;
+}
+
+/* ── Malaysia & UKM Guide Page (Google Gemini M3) ── */
+.guide-lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--gm-surface);
+  border: 1px solid var(--gm-border-subtle);
+}
+
+.guide-lang-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--gm-text-2);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.guide-lang-btn:hover {
+  background: var(--gm-surface-hover);
+  color: var(--gm-text);
+}
+
+.guide-lang-btn.active {
+  background: var(--gm-accent-container);
+  color: var(--gm-accent-on-container);
+  font-weight: 600;
+}
+
+.guide-hero-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 24px;
+  padding: 26px;
+  margin-bottom: 24px;
+  align-items: center;
+}
+
+.guide-hero-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.guide-hero-title {
+  margin: 0;
+  font-size: clamp(22px, 2.8vw, 30px);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--gm-text);
+}
+
+.guide-hero-desc {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--gm-text-2);
+}
+
+.guide-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.guide-hero-media {
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--gm-border-subtle);
+  background: var(--gm-bg);
+  aspect-ratio: 16 / 10;
+}
+
+.guide-hero-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.guide-topics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.guide-topic-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.guide-topic-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--gm-border);
+}
+
+.guide-topic-thumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--gm-surface-2);
+  border-bottom: 1px solid var(--gm-border-subtle);
+}
+
+.guide-topic-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.guide-topic-content {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.guide-topic-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.guide-q-chip {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--gm-border-subtle);
+  background: var(--gm-bg);
+  color: var(--gm-text);
+  border-radius: 12px;
+  padding: 9px 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.guide-q-chip:hover {
+  background: var(--gm-accent-container);
+  color: var(--gm-accent-on-container);
+  border-color: transparent;
+}
+
+.guide-prog-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.guide-prog-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.guide-prog-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--gm-border);
+}
+
+.guide-prog-img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  display: block;
+  background: var(--gm-surface-2);
+  border-bottom: 1px solid var(--gm-border-subtle);
+}
+
+.guide-prog-body {
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.guide-checklist-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.guide-check-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--gm-border-subtle);
+  background: var(--gm-bg);
+  color: var(--gm-text);
+  font-size: 13.5px;
+  line-height: 1.45;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.guide-check-item input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.guide-check-icon {
+  font-size: 16px;
+  color: var(--gm-text-3);
+  flex-shrink: 0;
+  transition: color 0.15s ease;
+}
+
+.guide-check-item:hover {
+  background: var(--gm-surface-hover);
+}
+
+.guide-check-item.checked {
+  background: var(--gm-accent-container);
+  color: var(--gm-accent-on-container);
+  border-color: transparent;
+}
+
+.guide-check-item.checked .guide-check-icon {
+  color: var(--gm-accent);
+}
+
+.guide-check-item.checked span {
+  text-decoration: line-through;
+  opacity: 0.85;
+}
+
+.guide-bus-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.guide-bus-card {
+  appearance: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.guide-bus-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--gm-accent);
+}
+
+.guide-bus-card img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  display: block;
+  background: var(--gm-surface-2);
+}
+
+.guide-bus-cap {
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--gm-text);
+  border-top: 1px solid var(--gm-border-subtle);
+}
+
+.guide-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 6px;
+}
+
+/* ── Responsive ── */
+@media (max-width: 1040px) {
+  .guide-topics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .guide-prog-grid,
+  .guide-bus-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .starter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .guide-hero-card,
+  .guide-checklist-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .starter-grid,
+  .guide-topics-grid,
+  .guide-prog-grid,
+  .guide-bus-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .gemini-campus-badge {
+    display: none;
+  }
+
+  .gemini-subpage-content {
+    padding: 8px 16px 40px;
+  }
+}
+
+/* ── Subtle Scrollbars ── */
+.chat-content::-webkit-scrollbar,
+.sidebar-list::-webkit-scrollbar,
+.manage-doc-list::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.chat-content::-webkit-scrollbar-thumb,
+.sidebar-list::-webkit-scrollbar-thumb,
+.manage-doc-list::-webkit-scrollbar-thumb {
+  background: rgba(68, 71, 70, 0.22);
+  border-radius: 999px;
+}
+
 [data-theme="dark"] .chat-content::-webkit-scrollbar-thumb,
 [data-theme="dark"] .sidebar-list::-webkit-scrollbar-thumb,
-[data-theme="dark"] .manage-doc-list::-webkit-scrollbar-thumb,
-[data-theme="dark"] .ant-drawer-body::-webkit-scrollbar-thumb {
-  background-color: rgba(255, 255, 255, 0.24);
+[data-theme="dark"] .manage-doc-list::-webkit-scrollbar-thumb {
+  background: rgba(227, 227, 227, 0.22);
 }
 
-/* ───────── 无障碍：降级与动效 ─────────────────────────────────────── */
+
+/* ==========================================================================
+   2026 Google Gemini Web Replica (Ambient Blue Glow + Pure White Sidebar)
+   ========================================================================== */
+
+.gm26-shell {
+  background: var(--gm-bg) !important;
+}
+
+/* ── Pure White Minimalist Sidebar ── */
+.gm26-sider {
+  background: #ffffff !important;
+  border-right: 1px solid #f0f1f3 !important;
+  transition: width 0.2s cubic-bezier(0.2, 0, 0, 1), min-width 0.2s cubic-bezier(0.2, 0, 0, 1) !important;
+}
+
+[data-theme="dark"] .gm26-sider {
+  background: #17181a !important;
+  border-right-color: #26282b !important;
+}
+
+.gm26-sidebar {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 10px 14px;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.gm26-sidebar.is-collapsed {
+  align-items: center;
+  padding: 12px 8px 14px;
+}
+
+.gm26-sidebar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 10px 6px;
+  flex-shrink: 0;
+}
+
+.gm26-sidebar.is-collapsed .gm26-sidebar-top {
+  justify-content: center;
+  padding: 2px 0 10px;
+}
+
+.gm26-brand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  padding: 4px 6px;
+  border-radius: 10px;
+  color: var(--gm-text);
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+}
+
+.gm26-brand-btn:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+[data-theme="dark"] .gm26-brand-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.gm26-sidebar-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.gm26-ghost-icon {
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--gm-text-2);
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.gm26-ghost-icon:hover,
+.gm26-ghost-icon.active {
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--gm-text);
+}
+
+[data-theme="dark"] .gm26-ghost-icon:hover,
+[data-theme="dark"] .gm26-ghost-icon.active {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--gm-text);
+}
+
+.gm26-sidebar-search {
+  padding: 0 4px 8px;
+}
+
+.gm26-sidebar-search input {
+  width: 100%;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid #e2e5ea;
+  border-radius: 999px;
+  background: #f8f9fa;
+  color: var(--gm-text);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.gm26-sidebar-search input:focus {
+  border-color: var(--gm-accent);
+  background: var(--gm-bg);
+}
+
+[data-theme="dark"] .gm26-sidebar-search input {
+  background: #232528;
+  border-color: #35383d;
+}
+
+.gm26-sidebar-primary {
+  padding-bottom: 4px;
+}
+
+.gm26-new-chat-pill {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--gm-text);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.gm26-new-chat-pill.is-active,
+.gm26-new-chat-pill:hover {
+  background: #e8eaed;
+}
+
+[data-theme="dark"] .gm26-new-chat-pill.is-active,
+[data-theme="dark"] .gm26-new-chat-pill:hover {
+  background: #282a2c;
+}
+
+.gm26-new-chat-pill.icon-only {
+  width: 38px;
+  padding: 0;
+  justify-content: center;
+}
+
+.gm26-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 10px;
+}
+
+.gm26-nav-item {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--gm-text-2);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 400;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.gm26-nav-item.icon-only {
+  width: 38px;
+  padding: 0;
+  justify-content: center;
+}
+
+.gm26-nav-item:hover {
+  background: rgba(15, 23, 42, 0.05);
+  color: var(--gm-text);
+}
+
+[data-theme="dark"] .gm26-nav-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.gm26-nav-ico {
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.85;
+}
+
+.gm26-sidebar-chats {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 8px;
+  border-top: 1px solid #f2f3f5;
+}
+
+[data-theme="dark"] .gm26-sidebar-chats {
+  border-top-color: #25272a;
+}
+
+.gm26-section-header {
+  padding: 4px 12px 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--gm-text-3);
+}
+
+.gm26-chat-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.gm26-chat-empty {
+  padding: 10px 12px;
+  font-size: 12.5px;
+  color: var(--gm-text-3);
+}
+
+.gm26-chat-row {
+  height: 34px;
+  padding: 0 6px 0 12px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gm-text);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.gm26-chat-row:hover {
+  background: rgba(15, 23, 42, 0.05);
+}
+
+.gm26-chat-row.active {
+  background: #e8eaed;
+  font-weight: 500;
+}
+
+[data-theme="dark"] .gm26-chat-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme="dark"] .gm26-chat-row.active {
+  background: #282a2c;
+}
+
+.gm26-chat-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gm26-chat-delete {
+  opacity: 0;
+  border: none;
+  background: transparent;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--gm-text-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: opacity 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+
+.gm26-chat-row:hover .gm26-chat-delete,
+.gm26-chat-row.active .gm26-chat-delete {
+  opacity: 1;
+}
+
+.gm26-chat-delete:hover {
+  color: #b3261e;
+  background: rgba(179, 38, 30, 0.08);
+}
+
+.gm26-sidebar-footer {
+  margin-top: auto;
+  padding: 10px 4px 2px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gm26-sidebar-footer.is-collapsed {
+  justify-content: center;
+  padding: 10px 0 2px;
+}
+
+.gm26-user-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.gm26-user-circle {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.gm26-user-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.gm26-user-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--gm-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gm26-user-tier {
+  font-size: 11.5px;
+  color: var(--gm-text-3);
+}
+
+/* ── Main Canvas with Signature Soft Sky-Blue Ambient Radial Glow ── */
+.gm26-main {
+  position: relative;
+  background: var(--gm-bg) !important;
+  overflow: hidden;
+}
+
+.gm26-main.is-ambient-home {
+  background:
+    radial-gradient(ellipse 68% 58% at 50% 62%, rgba(191, 219, 254, 0.56) 0%, rgba(219, 234, 254, 0.28) 44%, #ffffff 78%) !important;
+}
+
+[data-theme="dark"] .gm26-main.is-ambient-home {
+  background:
+    radial-gradient(ellipse 64% 52% at 50% 60%, rgba(37, 99, 235, 0.16) 0%, rgba(30, 58, 138, 0.08) 44%, #131314 78%) !important;
+}
+
+.gm26-topbar {
+  height: 56px;
+  padding: 12px 20px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  z-index: 2;
+}
+
+.gm26-topbar-left,
+.gm26-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gm26-topbar-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(241, 243, 246, 0.9);
+  color: var(--gm-text);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.gm26-topbar-pill:hover {
+  background: #e5e8ed;
+  color: var(--gm-text);
+}
+
+[data-theme="dark"] .gm26-topbar-pill {
+  background: rgba(38, 40, 44, 0.9);
+}
+
+[data-theme="dark"] .gm26-topbar-pill:hover {
+  background: #33363b;
+}
+
+/* ── Centered Welcome Stage ── */
+.gm26-home-canvas {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 24px 72px;
+  overflow-y: auto;
+}
+
+.gm26-home-center {
+  width: 100%;
+  max-width: 680px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.gm26-hero-emblem {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+.gm26-emblem-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 10px;
+  margin-bottom: 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
+}
+
+.gm26-emblem-orb {
+  width: 68px;
+  height: 68px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 12px 32px rgba(37, 99, 235, 0.12), 0 2px 8px rgba(15, 23, 42, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(10px);
+}
+
+[data-theme="dark"] .gm26-emblem-orb {
+  background: rgba(30, 31, 32, 0.85);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+}
+
+.gm26-home-title {
+  margin: 0 0 26px;
+  font-size: clamp(26px, 3.2vw, 34px);
+  font-weight: 400;
+  line-height: 1.24;
+  letter-spacing: -0.02em;
+  color: var(--gm-text);
+}
+
+/* ── Signature Single-Row Floating White Pill Composer ── */
+.gm26-composer-wrap {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gm26-capsule-composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 58px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: 0 6px 26px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.04);
+  transition: box-shadow 0.18s ease, border-color 0.18s ease, border-radius 0.16s ease;
+}
+
+.gm26-capsule-composer.is-multiline {
+  border-radius: 26px;
+  align-items: flex-end;
+  padding: 12px 12px 10px 16px;
+}
+
+.gm26-capsule-composer:focus-within {
+  border-color: rgba(37, 99, 235, 0.22);
+  box-shadow: 0 8px 30px rgba(37, 99, 235, 0.11), 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+
+[data-theme="dark"] .gm26-capsule-composer {
+  background: #1e1f20;
+  border-color: #35373a;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+}
+
+[data-theme="dark"] .gm26-capsule-composer:focus-within {
+  border-color: #4c5158;
+}
+
+.gm26-capsule-plus {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--gm-text-2);
+  font-size: 17px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.gm26-capsule-plus:hover {
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--gm-text);
+}
+
+[data-theme="dark"] .gm26-capsule-plus:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.gm26-capsule-input {
+  flex: 1;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  resize: none !important;
+  font-family: var(--ftsm-font);
+  font-size: 16px !important;
+  line-height: 24px !important;
+  color: var(--gm-text) !important;
+  padding: 6px 4px !important;
+}
+
+.gm26-capsule-input::placeholder {
+  color: #70757a !important;
+}
+
+[data-theme="dark"] .gm26-capsule-input::placeholder {
+  color: #8e918f !important;
+}
+
+.gm26-capsule-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.gm26-model-dropdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  color: var(--gm-text);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.gm26-model-dropdown:hover {
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--gm-text);
+}
+
+[data-theme="dark"] .gm26-model-dropdown:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.gm26-model-caret {
+  font-size: 10px;
+  opacity: 0.72;
+}
+
+/* ── Model Quick-Switch Secondary Menu (mirrors the original Gemini model picker) ── */
+.gm26-model-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.gm26-model-dropdown.is-open {
+  background: rgba(15, 23, 42, 0.06);
+}
+
+[data-theme="dark"] .gm26-model-dropdown.is-open {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.gm26-model-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 12px);
+  min-width: 264px;
+  padding: 6px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.06);
+  z-index: 40;
+  animation: gm26-model-menu-in 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes gm26-model-menu-in {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+[data-theme="dark"] .gm26-model-menu {
+  background: #282a2c;
+  border-color: #35373a;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.gm26-model-menu-head {
+  padding: 6px 12px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #70757a;
+}
+
+.gm26-model-menu-list {
+  max-height: 264px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.gm26-model-menu-empty {
+  padding: 14px 12px;
+  font-size: 13px;
+  color: #70757a;
+}
+
+.gm26-model-menu-item {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  grid-template-areas:
+    "check name"
+    "check id";
+  column-gap: 6px;
+  align-items: center;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.14s ease;
+}
+
+.gm26-model-menu-item:hover:not(:disabled) {
+  background: rgba(15, 23, 42, 0.06);
+}
+
+[data-theme="dark"] .gm26-model-menu-item:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.gm26-model-menu-item:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.gm26-model-menu-item.is-active {
+  background: rgba(37, 99, 235, 0.08);
+}
+
+[data-theme="dark"] .gm26-model-menu-item.is-active {
+  background: rgba(138, 180, 248, 0.14);
+}
+
+.gm26-model-menu-check {
+  grid-area: check;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: #1d4ed8;
+  font-size: 11px;
+}
+
+[data-theme="dark"] .gm26-model-menu-check {
+  color: #8ab4f8;
+}
+
+.gm26-model-menu-name {
+  grid-area: name;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--gm-text);
+  line-height: 1.3;
+}
+
+.gm26-model-menu-id {
+  grid-area: id;
+  font-size: 11px;
+  color: #70757a;
+  line-height: 1.3;
+}
+
+.gm26-model-menu-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 9px 12px 7px;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 0 0 12px 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--gm-text-2);
+  text-decoration: none;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.gm26-model-menu-foot:hover {
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--gm-text);
+}
+
+[data-theme="dark"] .gm26-model-menu-foot {
+  border-top-color: #35373a;
+}
+
+[data-theme="dark"] .gm26-model-menu-foot:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.gm26-capsule-mic {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--gm-text);
+  font-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.gm26-capsule-mic:hover {
+  background: rgba(15, 23, 42, 0.06);
+}
+
+[data-theme="dark"] .gm26-capsule-mic:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.gm26-capsule-send {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: var(--gm-text);
+  color: var(--gm-bg);
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.12s ease;
+}
+
+.gm26-capsule-send:hover:not(:disabled) {
+  opacity: 0.88;
+  transform: scale(1.03);
+}
+
+.gm26-capsule-send:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ── 2-Pill Mode Switcher under the Capsule (Chat | Quick Topics) ── */
+.gm26-mode-switcher {
+  margin-top: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+}
+
+.gm26-mode-pill {
+  height: 34px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--gm-text-2);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.gm26-mode-pill:hover {
+  color: var(--gm-text);
+}
+
+.gm26-mode-pill.active {
+  background: #ffffff;
+  color: var(--gm-text);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="dark"] .gm26-mode-pill.active {
+  background: #282a2c;
+  color: var(--gm-text);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.gm26-topics-drawer {
+  margin-top: 16px;
+  animation: gm26-fade-up 0.18s ease-out;
+}
+
+@keyframes gm26-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.gm26-chat-footer {
+  padding: 10px 24px 16px;
+}
+
+
+/* ==========================================================================
+   Malaysia & UKM Floating Orbital Hero Animation (Nano-Banana-3 Style)
+   ========================================================================== */
+
+.gm26-home-canvas {
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+.gm26-home-stage {
+  --mx: 0;
+  --my: 0;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 24px 56px;
+  overflow: hidden;
+}
+
+.gm26-home-center {
+  position: relative;
+  z-index: 4;
+  max-width: 660px;
+}
+
+.gm26-home-title {
+  margin: 0 0 10px !important;
+  font-size: clamp(28px, 3.4vw, 38px) !important;
+  font-weight: 400 !important;
+  letter-spacing: -0.015em;
+}
+
+.gm26-home-subtitle {
+  text-wrap: balance;
+  margin: 0 0 16px;
+  max-width: 550px;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--gm-text-2);
+}
+
+.gm26-explore-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 16px;
+  margin-bottom: 22px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--gm-text);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.gm26-explore-pill:hover {
+  color: var(--gm-text);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+}
+
+[data-theme="dark"] .gm26-explore-pill {
+  background: #282a2c;
+  color: var(--gm-text);
+}
+
+/* ── Orbital Layer ── */
+.my-orbit-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.my-orbit-card,
+.my-orbit-stamp {
+  pointer-events: auto;
+  position: absolute;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  overflow: hidden;
+  border-radius: 18px;
+  background: transparent;
+  opacity: 0;
+  animation:
+    my-orbit-enter 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0s) forwards,
+    my-orbit-float var(--dur, 7.2s) ease-in-out calc(var(--delay, 0s) + 0.8s) infinite alternate;
+  transform:
+    translate3d(
+      calc(var(--mx) * var(--depth, 1) * -12px),
+      calc(var(--my) * var(--depth, 1) * -10px),
+      0
+    )
+    rotate(var(--rot, 0deg));
+  transition: box-shadow 0.22s ease, filter 0.22s ease;
+}
+
+.my-orbit-card:hover,
+.my-orbit-stamp:hover {
+  z-index: 6;
+  filter: brightness(1.06) drop-shadow(0 10px 18px rgba(15, 23, 42, 0.18));
+}
+
+.my-orbit-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ── Card Positions (mirrors the screenshot's asymmetric balanced ring) ── */
+.card-tl {
+  top: 7%;
+  left: 2.5%;
+  width: 136px;
+  height: 172px;
+  --rot: -8deg;
+  --dur: 7.4s;
+}
+
+.card-ml {
+  top: 25%;
+  left: 11%;
+  width: 112px;
+  height: 136px;
+  --rot: 5deg;
+  --dur: 8.1s;
+}
+
+.card-bl {
+  top: 44%;
+  left: 1.8%;
+  width: 128px;
+  height: 162px;
+  --rot: -7deg;
+  --dur: 6.9s;
+}
+
+.card-stamp-ukm {
+  top: 7.5%;
+  left: 27%;
+  width: 96px;
+  height: 118px;
+  --rot: -4deg;
+  --dur: 7.8s;
+  padding: 0;
+}
+
+.stamp-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.stamp-ribbon {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fde047;
+}
+
+.stamp-logo-wrap {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.94);
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+.stamp-logo-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.stamp-sub {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  opacity: 0.9;
+}
+
+.card-tr-inner {
+  top: 7%;
+  right: 22%;
+  width: 92px;
+  height: 114px;
+  --rot: 4deg;
+  --dur: 7.5s;
+}
+
+.card-tr-outer {
+  top: 8%;
+  right: 3%;
+  width: 138px;
+  height: 176px;
+  --rot: 8deg;
+  --dur: 8.4s;
+}
+
+.card-mr {
+  top: 26%;
+  right: 12.5%;
+  width: 102px;
+  height: 134px;
+  --rot: -5deg;
+  --dur: 7.1s;
+}
+
+.card-br {
+  top: 46%;
+  right: 2.5%;
+  width: 130px;
+  height: 164px;
+  --rot: 6deg;
+  --dur: 6.8s;
+}
+
+/* ── Selection-Box Typography Sticker (mirrors 'text' box in screenshot) ── */
+.my-orbit-text-sticker {
+  position: absolute;
+  top: 10%;
+  left: 50%;
+  margin-left: 16px;
+  padding: 8px 18px 10px;
+  border: 1.5px solid rgba(236, 72, 153, 0.45);
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(6px);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  --rot: -2deg;
+  --dur: 8.6s;
+  opacity: 0;
+  animation:
+    my-orbit-enter 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0.2s) forwards,
+    my-orbit-float var(--dur, 8.6s) ease-in-out 1s infinite alternate;
+  transform:
+    translate3d(
+      calc(var(--mx) * var(--depth, 0.9) * -10px),
+      calc(var(--my) * var(--depth, 0.9) * -8px),
+      0
+    )
+    rotate(var(--rot));
+}
+
+[data-theme="dark"] .my-orbit-text-sticker {
+  background: rgba(30, 31, 32, 0.75);
+  border-color: rgba(244, 114, 182, 0.5);
+}
+
+.sticker-script {
+  font-family: "Georgia", "Times New Roman", serif;
+  font-style: italic;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--gm-text);
+  letter-spacing: -0.01em;
+}
+
+.sticker-lang-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #2563eb;
+}
+
+[data-theme="dark"] .sticker-lang-tag {
+  color: #93c5fd;
+}
+
+.sticker-handle {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: #ffffff;
+  border: 1.5px solid #ec4899;
+  border-radius: 1px;
+}
+
+.sticker-handle.h-tl { top: -4px; left: -4px; }
+.sticker-handle.h-tr { top: -4px; right: -4px; }
+.sticker-handle.h-bl { bottom: -4px; left: -4px; }
+.sticker-handle.h-br { bottom: -4px; right: -4px; }
+
+/* ── Retro Pixel Cursor Sticker ── */
+.my-orbit-cursor {
+  position: absolute;
+  top: 31%;
+  left: 22.5%;
+  --rot: -10deg;
+  --dur: 5.8s;
+  filter: drop-shadow(0 6px 12px rgba(15, 23, 42, 0.16));
+  opacity: 0;
+  animation:
+    my-orbit-enter 0.75s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0.32s) forwards,
+    my-orbit-float var(--dur) ease-in-out 1.1s infinite alternate;
+  transform:
+    translate3d(
+      calc(var(--mx) * var(--depth, 1.45) * -16px),
+      calc(var(--my) * var(--depth, 1.45) * -12px),
+      0
+    )
+    rotate(var(--rot));
+}
+
+/* ── Bottom Edge Playful Malaysia & UKM Stickers ── */
+.my-orbit-bottom-stickers {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  height: 74px;
+  pointer-events: none;
+}
+
+.my-sticker {
+  position: absolute;
+  bottom: 4px;
+  display: inline-flex;
+  filter: drop-shadow(0 8px 16px rgba(15, 23, 42, 0.14));
+  opacity: 0;
+  animation:
+    my-orbit-enter 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0.35s) forwards,
+    my-sticker-bob var(--dur, 5.4s) ease-in-out calc(var(--delay, 0.35s) + 0.8s) infinite alternate;
+}
+
+.my-sticker img {
+  display: block;
+}
+
+.my-sticker.st-1 { left: 5%; --rot: -12deg; --dur: 5.2s; }
+.my-sticker.st-2 { left: 21%; --rot: 4deg; --dur: 6.1s; }
+.my-sticker.st-3 { right: 28%; --rot: -8deg; --dur: 5.6s; }
+.my-sticker.st-4 { right: 14%; --rot: 10deg; --dur: 6.4s; }
+.my-sticker.st-5 { right: 3.5%; --rot: 14deg; --dur: 5.0s; }
+
+/* ── Keyframes ── */
+@keyframes my-orbit-enter {
+  0% {
+    opacity: 0;
+    scale: 0.78;
+    translate: 0 22px;
+  }
+  100% {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes my-orbit-float {
+  0% {
+    translate: 0 0;
+  }
+  100% {
+    translate: 0 -10px;
+  }
+}
+
+@keyframes my-sticker-bob {
+  0% {
+    transform: rotate(var(--rot, 0deg)) translateY(0);
+  }
+  100% {
+    transform: rotate(calc(var(--rot, 0deg) + 6deg)) translateY(-8px);
+  }
+}
+
+/* ── Responsive Graceful Collapse ── */
+@media (max-width: 1180px) {
+  .card-ml,
+  .card-mr,
+  .my-orbit-cursor {
+    display: none;
+  }
+}
+
+@media (max-width: 960px) {
+  .my-orbit-layer {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+  .my-orbit-card,
+  .my-orbit-stamp,
+  .my-orbit-text-sticker,
+  .my-orbit-cursor,
+  .my-sticker {
+    animation: none !important;
+    opacity: 1 !important;
   }
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .chat-sidebar, .chat-header, .chat-footer,
-  .ant-modal-container, .ant-drawer-content, .ant-popover-inner,
-  .ant-dropdown-menu, .ant-select-dropdown {
-    background-color: var(--surface) !important;
-    -webkit-backdrop-filter: none;
-            backdrop-filter: none;
+
+/* ==========================================================================
+   Gemini-Style Inline Model Selector Popover Menu
+   ========================================================================== */
+
+.gm26-model-menu-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.gm26-model-dropdown {
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.gm26-model-dropdown.is-open {
+  background: rgba(15, 23, 42, 0.07);
+}
+
+[data-theme="dark"] .gm26-model-dropdown.is-open {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.gm26-model-caret {
+  transition: transform 0.16s ease;
+}
+
+.gm26-model-caret.rotated {
+  transform: rotate(180deg);
+}
+
+.gm26-model-popover {
+  position: absolute;
+  right: 0;
+  width: 292px;
+  padding: 8px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 12px 36px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.06);
+  z-index: 40;
+  text-align: left;
+  animation: gm26-popover-in 0.16s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.gm26-model-popover.placement-bottom {
+  top: calc(100% + 10px);
+  transform-origin: top right;
+}
+
+.gm26-model-popover.placement-top {
+  bottom: calc(100% + 10px);
+  transform-origin: bottom right;
+}
+
+[data-theme="dark"] .gm26-model-popover {
+  background: #242628;
+  border-color: #3a3d42;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+}
+
+.gm26-model-popover-header {
+  padding: 6px 10px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--gm-text-3);
+}
+
+.gm26-model-popover-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gm26-model-option {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 8px 10px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.gm26-model-option:hover {
+  background: rgba(15, 23, 42, 0.05);
+}
+
+.gm26-model-option.selected {
+  background: rgba(26, 115, 232, 0.08);
+}
+
+[data-theme="dark"] .gm26-model-option:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme="dark"] .gm26-model-option.selected {
+  background: rgba(138, 180, 248, 0.14);
+}
+
+.gm26-model-option-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.gm26-model-option-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gm26-model-option-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--gm-text);
+  line-height: 1.25;
+}
+
+.gm26-model-option-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  background: rgba(15, 23, 42, 0.07);
+  color: var(--gm-text-2);
+}
+
+.gm26-model-option-badge.is-new {
+  background: rgba(26, 115, 232, 0.12);
+  color: #1a73e8;
+}
+
+[data-theme="dark"] .gm26-model-option-badge {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .gm26-model-option-badge.is-new {
+  background: rgba(138, 180, 248, 0.18);
+  color: #a8c7fa;
+}
+
+.gm26-model-option-desc {
+  font-size: 11.5px;
+  color: var(--gm-text-3);
+  line-height: 1.35;
+}
+
+.gm26-model-option-check {
+  width: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gm-accent);
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.gm26-model-popover-footer {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--gm-border-subtle);
+}
+
+.gm26-model-settings-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--gm-text-2);
+  text-decoration: none;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.gm26-model-settings-link:hover {
+  background: rgba(15, 23, 42, 0.05);
+  color: var(--gm-text);
+}
+
+[data-theme="dark"] .gm26-model-settings-link:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+@keyframes gm26-popover-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
   }
 }
 
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .chat-sidebar, .chat-header, .chat-footer,
-  .ant-modal-container, .ant-drawer-content, .ant-popover-inner,
-  .ant-dropdown-menu, .ant-select-dropdown {
-    background-color: var(--surface) !important;
-    border-color: var(--separator);
+
+/* ==========================================================================
+   3D Glossy PNG Sticker Upgrades & Full-Bleed UKM Poster Card
+   ========================================================================== */
+
+.card-stamp-ukm {
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  width: 108px !important;
+  height: 140px !important;
+}
+
+.my-floating-3d-accent {
+  pointer-events: auto;
+  position: absolute;
+  top: 56%;
+  left: 11.5%;
+  width: 96px;
+  height: 96px;
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  z-index: 5;
+  filter: drop-shadow(0 12px 22px rgba(15, 23, 42, 0.2));
+  opacity: 0;
+  --rot: -8deg;
+  --dur: 6.2s;
+  animation:
+    my-orbit-enter 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0.26s) forwards,
+    my-orbit-float var(--dur) ease-in-out 1.05s infinite alternate;
+  transform:
+    translate3d(
+      calc(var(--mx) * var(--depth, 1.38) * -15px),
+      calc(var(--my) * var(--depth, 1.38) * -12px),
+      0
+    )
+    rotate(var(--rot));
+  transition: filter 0.2s ease;
+}
+
+.my-floating-3d-accent:hover {
+  filter: drop-shadow(0 16px 28px rgba(37, 99, 235, 0.28)) brightness(1.04);
+}
+
+.my-floating-3d-accent img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.my-orbit-bottom-stickers {
+  bottom: 4px !important;
+  height: 104px !important;
+}
+
+.my-sticker {
+  pointer-events: auto !important;
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  width: 92px;
+  height: 92px;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 10px 20px rgba(15, 23, 42, 0.18)) !important;
+  transition: filter 0.18s ease;
+}
+
+.my-sticker:hover {
+  filter: drop-shadow(0 14px 26px rgba(37, 99, 235, 0.28)) brightness(1.04) !important;
+  z-index: 6;
+}
+
+.my-sticker img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+
+/* ==========================================================================
+   Pure 3D Sticker + UKM Poster Orbit (Zero Fake AI Scene Photos)
+   ========================================================================== */
+
+.gm26-hero-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.gm26-hero-actions .gm26-explore-pill {
+  margin-bottom: 0;
+}
+
+.gm26-shuffle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--gm-text-2);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: transform 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.gm26-shuffle-pill:hover {
+  background: #ffffff;
+  color: var(--gm-text);
+  transform: translateY(-1px);
+}
+
+[data-theme="dark"] .gm26-shuffle-pill {
+  background: rgba(38, 40, 44, 0.85);
+  border-color: #3a3d42;
+  color: var(--gm-text-2);
+}
+
+[data-theme="dark"] .gm26-shuffle-pill:hover {
+  background: #33363b;
+  color: var(--gm-text);
+}
+
+/* 2 Clean UKM Editorial Posters */
+.poster-ukm-left {
+  top: 9%;
+  left: 6%;
+  width: 122px;
+  height: 162px;
+  --rot: -7deg;
+  --dur: 7.6s;
+}
+
+.poster-ukm-right {
+  top: 10%;
+  right: 5.5%;
+  width: 126px;
+  height: 168px;
+  --rot: 7deg;
+  --dur: 8.2s;
+}
+
+/* Minimalist RAG Metric Badge Sticker */
+.my-orbit-metric-pill {
+  position: absolute;
+  top: 16%;
+  left: 24%;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
+  color: var(--gm-text);
+  font-size: 12px;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+  --rot: -3deg;
+  --dur: 7.4s;
+  opacity: 0;
+  animation:
+    my-orbit-enter 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0.22s) forwards,
+    my-orbit-float var(--dur) ease-in-out 1.05s infinite alternate;
+  transform:
+    translate3d(
+      calc(var(--mx) * var(--depth, 0.85) * -10px),
+      calc(var(--my) * var(--depth, 0.85) * -8px),
+      0
+    )
+    rotate(var(--rot));
+}
+
+[data-theme="dark"] .my-orbit-metric-pill {
+  background: rgba(32, 34, 38, 0.88);
+  border-color: #3a3d42;
+}
+
+.metric-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+}
+
+/* 3 Floating Side 3D Glossy Stickers */
+.my-side-3d-sticker {
+  pointer-events: auto;
+  position: absolute;
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  width: 118px;
+  height: 118px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 14px 26px rgba(15, 23, 42, 0.18));
+  opacity: 0;
+  animation:
+    my-orbit-enter 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--delay, 0.1s) forwards,
+    my-orbit-float var(--dur, 7.0s) ease-in-out calc(var(--delay, 0.1s) + 0.8s) infinite alternate;
+  transform:
+    translate3d(
+      calc(var(--mx) * var(--depth, 1.2) * -14px),
+      calc(var(--my) * var(--depth, 1.2) * -11px),
+      0
+    )
+    rotate(var(--rot, 0deg));
+  transition: filter 0.2s ease;
+}
+
+.my-side-3d-sticker:hover {
+  z-index: 6;
+  filter: drop-shadow(0 18px 32px rgba(37, 99, 235, 0.28)) brightness(1.04);
+}
+
+.my-side-3d-sticker img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.orbit-3d-tl {
+  top: 42%;
+  left: 4.5%;
+  --rot: -6deg;
+  --dur: 6.8s;
+}
+
+.orbit-3d-bl {
+  top: 48%;
+  right: 5%;
+  width: 122px;
+  height: 122px;
+  --rot: 7deg;
+  --dur: 7.3s;
+}
+
+.orbit-3d-tr {
+  top: 25%;
+  right: 17%;
+  width: 102px;
+  height: 102px;
+  --rot: -8deg;
+  --dur: 6.5s;
+}
+
+/* 4 Cleanly Spaced Bottom 3D Stickers */
+.my-sticker.st-clean-1 { left: 10%; --rot: -10deg; --dur: 5.4s; }
+.my-sticker.st-clean-2 { left: 28%; --rot: 5deg; --dur: 6.2s; }
+.my-sticker.st-clean-3 { right: 27%; --rot: -7deg; --dur: 5.8s; }
+.my-sticker.st-clean-4 { right: 10%; --rot: 9deg; --dur: 6.0s; }
+
+@media (max-width: 1180px) {
+  .orbit-3d-tr,
+  .my-orbit-metric-pill,
+  .my-orbit-cursor {
+    display: none;
   }
 }

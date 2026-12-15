@@ -1,21 +1,17 @@
 import { useEffect, useState, useCallback } from "react";
-import { Button, Typography, Space, Progress } from "antd";
+import { Button, Typography, Progress } from "antd";
 import {
-  AppstoreOutlined,
-  ArrowLeftOutlined,
-  BulbFilled,
-  BulbOutlined,
   DatabaseOutlined,
   FileSearchOutlined,
   MessageOutlined,
   ReloadOutlined,
   RobotOutlined,
   SearchOutlined,
-  SettingOutlined,
 } from "@ant-design/icons";
-import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { KnowledgeStats, CacheStats, TrainingStatus, SchedulerStatus } from "../api/client";
+import GeminiPageShell from "../components/GeminiPageShell";
+import EvaluationRuns from "../components/EvaluationRuns";
 import StatsCard from "../components/StatsCard";
 import StatusBadge from "../components/StatusBadge";
 
@@ -60,22 +56,40 @@ export default function Dashboard({ isDark, onToggleTheme }: Props) {
   const [training, setTraining] = useState<TrainingStatus | null>(null);
   const [scheduler, setScheduler] = useState<SchedulerStatus | null>(null);
   const [convCount, setConvCount] = useState<number>(0);
+  const [modelName, setModelName] = useState<string>("Model unavailable");
   const [updatedAt, setUpdatedAt] = useState("");
 
   const loadAll = useCallback(async () => {
     try {
-      const [kbData, cacheData, trainData, schedData, convs] = await Promise.all([
+      const [kbData, cacheData, trainData, schedData, convs, settingsData, index] = await Promise.all([
         api.knowledge.stats(),
         api.cache.stats(),
         api.training.status(),
         api.scheduler.status(),
         api.conversations.list().catch(() => ({ items: [] })),
+        api.health().catch(() => null),
+        api.knowledge.indexStats().catch(() => null),
       ]);
-      setKb(kbData);
+      setKb({
+        ...kbData,
+        manifest_records: index?.document_count ?? kbData.ready_count ?? kbData.manifest_records,
+        total_chunks: index?.total_chunks ?? kbData.total_chunks,
+        index_version: index?.index_version ?? kbData.index_version,
+        source_type_counts: index?.source_type_counts ?? kbData.source_type_counts,
+      });
       setCache(cacheData);
       setTraining(trainData);
       setScheduler(schedData);
       setConvCount(convs?.items?.length || 0);
+      const model=localStorage.getItem("ftsm_active_model") || settingsData?.chat_model_name;
+      if (model) {
+        setModelName(
+          model
+            .split("-")
+            .map((p) => (/^\d/.test(p) ? p : p.charAt(0).toUpperCase() + p.slice(1)))
+            .join(" ")
+        );
+      }
     } catch {
       // keep previous values visible
     }
@@ -96,42 +110,39 @@ export default function Dashboard({ isDark, onToggleTheme }: Props) {
   }, [loadAll]);
 
   const trainStatus: "running" | "idle" | "error" | "success" =
-    training?.running ? "running" :
-    training?.pending ? "running" :
-    training?.last_error ? "error" :
-    training?.last_result === "success" ? "success" : "idle";
+    training?.running || training?.pending
+      ? "running"
+      : training?.last_error
+        ? "error"
+        : training?.last_result === "success"
+          ? "success"
+          : "idle";
 
   const pipeline = [
-    { icon: <MessageOutlined />, label: "User Query", sub: "question + history" },
-    { icon: <SearchOutlined />, label: "Vector Search", sub: "semantic retrieval" },
-    { icon: <FileSearchOutlined />, label: "BM25 Search", sub: "keyword retrieval" },
-    { icon: <DatabaseOutlined />, label: "RRF Fusion", sub: "merge candidates" },
-    { icon: <DatabaseOutlined />, label: "Source Trust", sub: "authority weighting" },
-    { icon: <RobotOutlined />, label: "LLM Answer", sub: "Qwen response" },
+    { icon: <MessageOutlined />, label: "Query", sub: "ZH / EN / MS" },
+    { icon: <SearchOutlined />, label: "Parallel recall", sub: "Dense + BM25" },
+    { icon: <FileSearchOutlined />, label: "Evidence check", sub: "Dense / lexical" },
+    { icon: <DatabaseOutlined />, label: "RRF Fusion", sub: "k = 60" },
+    { icon: <DatabaseOutlined />, label: "Re-rank", sub: "Top 6" },
+    { icon: <RobotOutlined />, label: "LLM Answer", sub: modelName },
   ];
 
   return (
-    <div className="admin-shell dash-shell">
-      <div className="admin-header dash-header">
-        <div>
-          <Text type="secondary" className="page-kicker">FTSM-RAG</Text>
-          <h1>System Dashboard</h1>
-          <p>Monitor retrieval, knowledge-base indexing, cache usage, and crawler scheduling.</p>
-        </div>
-        <Space wrap>
-          <Button icon={isDark ? <BulbFilled /> : <BulbOutlined />} onClick={onToggleTheme}>
-            {isDark ? "Light" : "Dark"}
-          </Button>
-          <Button icon={<ReloadOutlined />} onClick={loadAll}>Refresh</Button>
-          <Link to="/manage"><Button icon={<AppstoreOutlined />}>Manage</Button></Link>
-          <Link to="/settings"><Button icon={<SettingOutlined />}>Settings</Button></Link>
-          <Link to="/"><Button icon={<ArrowLeftOutlined />}>Chat</Button></Link>
-        </Space>
-      </div>
-
+    <GeminiPageShell
+      title="System Stats"
+      subtitle="Monitor the hybrid RAG pipeline, vector index state, semantic cache efficiency, and workers."
+      isDark={isDark}
+      onToggleTheme={onToggleTheme}
+      headerActions={
+        <Button shape="round" icon={<ReloadOutlined />} onClick={loadAll}>
+          Refresh
+        </Button>
+      }
+    >
+      <EvaluationRuns />
       <section className="admin-section">
-        <Text strong className="section-kicker">Retrieval Pipeline</Text>
-        <div className="pipeline">
+        <Text className="section-kicker">Retrieval Pipeline</Text>
+        <div className="gemini-surface-card pipeline">
           {pipeline.map((step, idx) => (
             <div className="pipeline-item" key={step.label}>
               <div className="pipeline-step">
@@ -146,9 +157,9 @@ export default function Dashboard({ isDark, onToggleTheme }: Props) {
       </section>
 
       <section className="admin-section">
-        <Text strong className="section-kicker">Knowledge Base</Text>
+        <Text className="section-kicker">Knowledge Base</Text>
         <div className="stats-grid">
-          <StatsCard label="Documents" value={kb?.document_count ?? "-"} sub="uploaded files" accent="blue" />
+          <StatsCard label="Indexed documents" value={kb?.manifest_records ?? "-"} sub={`${kb?.document_count ?? "–"} registered files`} accent="blue" />
           <StatsCard label="Vector Chunks" value={kb?.total_chunks ?? "-"} sub="indexed in Chroma" accent="purple" />
           <StatsCard label="Index Version" value={kb?.index_version ?? "-"} sub="manifest version" accent="green" />
           <StatsCard
@@ -160,9 +171,9 @@ export default function Dashboard({ isDark, onToggleTheme }: Props) {
       </section>
 
       <section className="admin-section">
-        <Text strong className="section-kicker">Source Trust And Index Version</Text>
+        <Text className="section-kicker">Source Trust &amp; Index Health</Text>
         <div className="dash-two-column">
-          <div className="admin-panel">
+          <div className="gemini-surface-card gemini-card-pad">
             <div className="panel-title-row">
               <Text strong>Source Type Distribution</Text>
               <Text type="secondary">{kb?.manifest_records ?? "-"} records</Text>
@@ -180,7 +191,7 @@ export default function Dashboard({ isDark, onToggleTheme }: Props) {
             </div>
           </div>
 
-          <div className="admin-panel">
+          <div className="gemini-surface-card gemini-card-pad">
             <div className="panel-title-row">
               <Text strong>Index Version State</Text>
               <StatusBadge status={kb?.index_last_error ? "error" : "success"} />
@@ -200,22 +211,22 @@ export default function Dashboard({ isDark, onToggleTheme }: Props) {
       </section>
 
       <section className="admin-section">
-        <Text strong className="section-kicker">Cache And Workers</Text>
+        <Text className="section-kicker">Cache &amp; Workers</Text>
         <div className="dash-two-column">
-          <div className="admin-panel">
+          <div className="gemini-surface-card gemini-card-pad">
             <div className="panel-title-row">
               <Text strong>Semantic Cache</Text>
               <Text type="secondary">{cache?.size ?? "-"} entries</Text>
             </div>
-            <Progress percent={Math.round((cache?.hit_rate || 0) * 100)} />
-            <div className="stats-grid compact-stats-grid">
+            <Progress percent={Math.round((cache?.hit_rate || 0) * 100)} strokeColor="#0b57d0" />
+            <div className="stats-grid compact-stats-grid" style={{ marginTop: 12 }}>
               <StatsCard label="Hits" value={cache?.hit_count ?? "-"} accent="green" />
               <StatsCard label="Misses" value={cache?.miss_count ?? "-"} accent="amber" />
               <StatsCard label="Threshold" value={cache?.threshold ?? "-"} />
             </div>
           </div>
 
-          <div className="admin-panel worker-panel">
+          <div className="gemini-surface-card gemini-card-pad worker-panel">
             <div className="panel-title-row">
               <Text strong>Indexing Worker</Text>
               <StatusBadge status={trainStatus} />
@@ -229,13 +240,13 @@ export default function Dashboard({ isDark, onToggleTheme }: Props) {
       </section>
 
       <section className="admin-section">
-        <Text strong className="section-kicker">Conversations And Crawler</Text>
+        <Text className="section-kicker">Conversations &amp; Crawler</Text>
         <div className="stats-grid">
-          <StatsCard label="Conversations" value={convCount} sub="stored on disk" accent="blue" />
+          <StatsCard label="Conversations" value={convCount} sub="current account" accent="blue" />
           <StatsCard
             label="Crawler Scheduler"
             value={scheduler?.enabled ? "Enabled" : "Disabled"}
-            sub={scheduler?.enabled ? `every ${scheduler.interval_hours}h` : "frozen / disabled"}
+            sub={scheduler?.enabled ? `every ${scheduler.interval_hours}h` : "disabled"}
           />
           <StatsCard
             label="Last Crawl"
@@ -248,6 +259,6 @@ export default function Dashboard({ isDark, onToggleTheme }: Props) {
       <div className="admin-updated">
         <Text type="secondary">Last updated: {updatedAt || "-"}</Text>
       </div>
-    </div>
+    </GeminiPageShell>
   );
 }

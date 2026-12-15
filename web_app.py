@@ -1,7 +1,10 @@
 import asyncio
+import json
+from time import perf_counter
+from utils.request_metrics import active, ms
+from utils.answer_language import response_language
 import os
 import shutil
-import sys
 import threading
 from pathlib import Path
 from typing import Any
@@ -12,20 +15,11 @@ from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
-# ── 打包路径处理 ──
-# 打包后 sys.frozen=True；_MEIPASS 是 PyInstaller 临时解压目录，只读
-if getattr(sys, "frozen", False):
-    BASE_DIR = Path(sys.executable).parent           # 可写（exe 所在目录）
-    _BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", BASE_DIR))  # 只读资源根
-else:
-    BASE_DIR = Path(__file__).resolve().parent
-    _BUNDLE_DIR = BASE_DIR
+BASE_DIR = Path(__file__).resolve().parent
+_BUNDLE_DIR = BASE_DIR
 
-# Tauri `cargo run` 调试时启动的是 dist 下的 PyInstaller exe，默认同级 .env 在 dist/FTSM-RAG/；
-# 通过 FTSM_PROJECT_ROOT 让后端改用仓库根目录的 .env，与源码开发一致。
 _env_override = os.environ.get("FTSM_PROJECT_ROOT", "").strip()
 if _env_override:
     _env_root = Path(_env_override)
@@ -157,7 +151,7 @@ app.add_middleware(
         "tauri://localhost",
     ],
     allow_origin_regex=r"^https?://(?:127\.0\.0\.1|localhost)(?::\d+)?$",
-    allow_credentials=False,
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -186,63 +180,63 @@ async def reject_untrusted_api_origins(request: Request, call_next):
 app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
 if (REACT_DIST_DIR / "assets").exists():
     app.mount("/assets", StaticFiles(directory=REACT_DIST_DIR / "assets"), name="react_assets")
-templates = Jinja2Templates(directory=str(WEB_DIR / "templates"))
 
-_agent: ReactAgent | None = None
+_agents_by_model: dict[str, ReactAgent] = {}
 _agent_lock = threading.Lock()
 semantic_cache = SemanticCache(threshold=0.92)
 
 
-def _get_agent() -> ReactAgent:
-    """懒加载 agent，避免 DASHSCOPE_API_KEY 缺失时启动失败。"""
-    global _agent
+def _normalize_chat_model(model_name: str | None) -> str:
+    from model.factory import resolve_chat_model_name
+
+    raw = (model_name or "").strip()
+    if raw and all(ch.isalnum() or ch in ".-_" for ch in raw) and len(raw) <= 64:
+        return raw
+    return resolve_chat_model_name()
+
+
+def _get_agent(model_name: str | None = None, language: str = "en") -> ReactAgent:
+    """按模型名懒加载并缓存 ReactAgent，支持前端二级菜单一键实时切模型。"""
+    resolved = _normalize_chat_model(model_name)
     with _agent_lock:
-        if _agent is None:
-            _agent = ReactAgent()
-        return _agent
+        key = f"{resolved}|{language}"
+        agent = _agents_by_model.get(key)
+        if agent is None:
+            agent = ReactAgent(model_name=resolved, language=language)
+            _agents_by_model[key] = agent
+        return agent
 
 
 def _reset_agent() -> None:
-    """保存设置后调用，下次聊天时会用新 key/模型重新创建 agent。"""
-    global _agent
+    """保存设置或知识库更新后调用，下次聊天时会重建全部模型实例。"""
     from agent.tools.agent_tools import reset_rag_service
     from model.factory import reset_models
     reset_models()
     reset_rag_service()
     semantic_cache.clear()
     with _agent_lock:
-        _agent = None
+        _agents_by_model.clear()
 
 
-def _cache_namespace() -> str:
-    from model.factory import resolve_chat_model_name
+def _cache_namespace(model_name: str | None = None) -> str:
     from rag.ingestion import load_manifest
 
-    env = _parse_env_file(_env_path)
-    base_url = env.get("DASHSCOPE_BASE_URL", "").strip() or os.getenv("DASHSCOPE_BASE_URL", "").strip()
-    region = "intl" if "intl" in base_url else "china"
+    resolved = _normalize_chat_model(model_name)
     index_version = (load_manifest().get("index") or {}).get("version", 0)
-    return f"v2|region={region}|chat={resolve_chat_model_name()}|index={index_version}"
+    return f"v3|vertex|chat={resolved}|index={index_version}"
 
 
-def _dashscope_configured() -> bool:
-    """LLM 是否已配置（DashScope key 或 Vertex 项目）。
-
-    历史名 dashscope_configured 保留给前端消费，Vertex 后端也算已配置。
-    不能只用 os.getenv：load_dotenv 默认不覆盖已有环境变量，若系统在用户/终端里
-    已导出变量，会导致误以为「应用内已配置」，桌面端首次引导弹窗不出现。
-    """
+def _vertex_configured() -> bool:
+    """Google Vertex AI 凭据是否已就绪（VERTEX_PROJECT_ID + ADC 凭据文件）。"""
     env = parse_env_file(_env_path)
-    if bool(env.get("DASHSCOPE_API_KEY", "").strip()):
-        return True
-    # Vertex 后端：应用 .env 或环境里有项目 ID 且存在 ADC 凭据
-    if (env.get("VERTEX_PROJECT_ID", "").strip() or os.getenv("VERTEX_PROJECT_ID", "").strip()):
-        from model.factory import _ensure_vertex_adc_path
+    project = env.get("VERTEX_PROJECT_ID", "").strip() or os.getenv("VERTEX_PROJECT_ID", "").strip()
+    if not project:
+        return False
+    from model.factory import _ensure_vertex_adc_path
 
-        _ensure_vertex_adc_path()
-        adc = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "").strip()
-        return bool(adc and Path(adc).exists())
-    return False
+    _ensure_vertex_adc_path()
+    adc = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "").strip() or env.get("GOOGLE_APPLICATION_CREDENTIALS", "").strip()
+    return bool(adc and Path(adc).is_file())
 
 
 def _react_web_available() -> bool:
@@ -250,12 +244,17 @@ def _react_web_available() -> bool:
 
 
 def _react_web_response() -> FileResponse:
-    return FileResponse(REACT_INDEX)
+    return FileResponse(
+        REACT_INDEX,
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+    )
 
 
 class ChatRequest(BaseModel):
+    with_metrics: bool = False
     message: str
     conversation_id: str | None = Field(default=None)
+    model: str | None = Field(default=None)
 
 
 # ── 生命周期 ──
@@ -342,15 +341,29 @@ async def _shutdown() -> None:
 
 # ── 路由 ──
 
+@app.get("/api/evaluation/runs")
+def evaluation_runs():
+    folder = BASE_DIR / ("reports" if os.getenv("FTSM_CAREER")=="1" else ".runtime/career/reports")
+    runs = []
+    for path in sorted(folder.glob("*/summary.json"), reverse=True)[:30]:
+        try:
+            runs.append(json.loads(path.read_text(encoding="utf8")))
+        except (OSError, ValueError):
+            continue
+    return {"runs": runs}
+
+
 @app.get("/api/health")
 def health() -> JSONResponse:
-    return JSONResponse({"status": "ok"})
+    from model.factory import resolve_chat_model_name
+    return JSONResponse({"status": "ok", "chat_model_name": resolve_chat_model_name()})
 
 
 @app.get("/api/config/status")
 def config_status() -> JSONResponse:
-    """前端用来判断是否需要引导用户去设置 API Key。"""
-    return JSONResponse({"dashscope_configured": _dashscope_configured()})
+    """返回 Google Vertex AI 后端配置就绪状态。"""
+    configured = _vertex_configured()
+    return JSONResponse({"configured": configured, "vertex_configured": configured})
 
 
 @app.get("/api/scheduler/status")
@@ -358,55 +371,41 @@ def scheduler_status_api() -> JSONResponse:
     return JSONResponse(scheduler_status())
 
 
-@app.get("/", response_class=HTMLResponse)
-async def index(request: Request):
-    if _react_web_available():
-        return _react_web_response()
+def _serve_spa() -> FileResponse:
+    if not _react_web_available():
+        raise HTTPException(
+            status_code=503,
+            detail="Frontend bundle (desktop/dist/index.html) is not built. Run `npm run build` in desktop/.",
+        )
+    return _react_web_response()
 
-    # 若未配置 API Key，自动跳转到设置页
-    return templates.TemplateResponse(request, "legacy.html", {})
+
+@app.get("/", response_class=HTMLResponse)
+async def index() -> FileResponse:
+    return _serve_spa()
 
 
 @app.get("/manage", response_class=HTMLResponse)
-async def manage(request: Request) -> HTMLResponse:
-    if _react_web_available():
-        return _react_web_response()
-    return templates.TemplateResponse(request, "legacy.html", {})
+async def manage() -> FileResponse:
+    return _serve_spa()
 
 
 @app.get("/guide", response_class=HTMLResponse)
-async def guide_page(request: Request) -> HTMLResponse:
-    """Student life guide portal (English): quick topics with sample questions + bus maps."""
-    response = templates.TemplateResponse(request, "guide.html", {})
-    response.headers["Cache-Control"] = "no-cache"
-    return response
+async def guide_page() -> FileResponse:
+    return _serve_spa()
 
 
 @app.get("/dashboard", response_class=HTMLResponse)
-async def dashboard(request: Request) -> HTMLResponse:
-    if _react_web_available():
-        return _react_web_response()
-    return templates.TemplateResponse(request, "legacy.html", {})
+async def dashboard() -> FileResponse:
+    return _serve_spa()
 
 
 @app.get("/settings", response_class=HTMLResponse)
-async def settings_page(request: Request) -> HTMLResponse:
-    if _react_web_available():
-        return _react_web_response()
-    return templates.TemplateResponse(request, "legacy.html", {})
+async def settings_page() -> FileResponse:
+    return _serve_spa()
 
 
-@app.get("/legacy", response_class=HTMLResponse)
-async def legacy_index(request: Request):
-    return templates.TemplateResponse(request, "legacy.html", {})
-
-
-@app.get("/legacy/{legacy_path:path}", response_class=HTMLResponse)
-async def legacy_fallback(request: Request, legacy_path: str) -> HTMLResponse:
-    return templates.TemplateResponse(request, "legacy.html", {})
-
-
-# ── 设置（单机版，无保护） ──
+# ── 设置（管理员密钥保护） ──
 
 def _parse_env_file(env_path: Path) -> dict[str, str]:
     return parse_env_file(env_path)
@@ -417,48 +416,23 @@ def _write_env_file(env_path: Path, updates: dict[str, str]) -> None:
 
 
 class SettingsPayload(BaseModel):
-    dashscope_api_key: str = Field(default="")
-    dashscope_base_url: str = Field(default="")
     chat_model_name: str = Field(default="")
-
-
-_ALLOWED_DASHSCOPE_BASE_URLS = {
-    "",
-    "https://dashscope.aliyuncs.com/api/v1",
-    "https://dashscope-intl.aliyuncs.com/api/v1",
-}
-
-
-def _validate_dashscope_base_url(value: str) -> str:
-    normalized = value.strip().rstrip("/")
-    if not normalized:
-        return ""
-    if normalized not in _ALLOWED_DASHSCOPE_BASE_URLS:
-        raise HTTPException(
-            status_code=400,
-            detail="Only official DashScope China or international endpoints are allowed.",
-        )
-    return normalized
-
-
-def _mask_api_key(key: str) -> str:
-    """返回掩码形式，仅保留末 4 位，如 sk-****abcd"""
-    if not key:
-        return ""
-    visible = key[-4:] if len(key) >= 4 else key
-    return f"sk-****{visible}"
 
 
 @app.get("/api/settings")
 def get_settings() -> JSONResponse:
     env = _parse_env_file(_env_path)
-    from model.factory import resolve_backend, resolve_chat_model_name
-    raw_key = env.get("DASHSCOPE_API_KEY", "")
+    from model.factory import resolve_chat_model_name, resolve_embedding_model_name
+    from utils.config_handler import rag_conf
+
+    rerank_cfg = rag_conf.get("rerank") or {}
     return JSONResponse({
-        "backend":            resolve_backend(),
-        "dashscope_api_key":  _mask_api_key(raw_key),
-        "dashscope_base_url": env.get("DASHSCOPE_BASE_URL", ""),
-        "chat_model_name":    env.get("CHAT_MODEL_NAME", "") or resolve_chat_model_name(),
+        "backend":              "vertex",
+        "vertex_project_id":    env.get("VERTEX_PROJECT_ID", "") or os.getenv("VERTEX_PROJECT_ID", ""),
+        "vertex_location":      env.get("VERTEX_LOCATION", "") or os.getenv("VERTEX_LOCATION", "global") or "global",
+        "chat_model_name":      env.get("VERTEX_MODEL_NAME", "") or env.get("CHAT_MODEL_NAME", "") or resolve_chat_model_name(),
+        "embedding_model_name": resolve_embedding_model_name(),
+        "rerank_model_name":    rerank_cfg.get("model") or "semantic-ranker-512@004",
     })
 
 
@@ -476,25 +450,12 @@ def _require_admin_api_key(request: Request) -> None:
 
 @app.post("/api/settings")
 def save_settings(payload: SettingsPayload, request: Request) -> JSONResponse:
-    # P0-3 纵深防御：除网关 ADMIN_PATHS 外，服务本身也校验管理员密钥
-    #（直连 8104 端口绕过网关的场景也被挡住）。
     _require_admin_api_key(request)
-    updates: dict[str, str] = {}
-    raw_key = payload.dashscope_api_key.strip()
-    # 如果前端回传的仍是掩码（sk-****xxxx），说明用户未修改，跳过覆盖
-    is_masked = raw_key.startswith("sk-****") and len(raw_key) <= 12
-    if raw_key and not is_masked:
-        updates["DASHSCOPE_API_KEY"] = raw_key
-    # 空字符串表示恢复默认（base_url 不设 = 国内版；模型名不设 = rag.yml 默认值）
-    updates["DASHSCOPE_BASE_URL"] = _validate_dashscope_base_url(payload.dashscope_base_url)
     model_name = payload.chat_model_name.strip()
-    updates["CHAT_MODEL_NAME"] = model_name
-    from model.factory import resolve_backend
-    # vertex 后端下无论 model_name 是否为空都同步 VERTEX_MODEL_NAME：
-    # 空串表示"恢复默认"，若不同步清空，旧值会一直残留在 .env 中
-    if resolve_backend() == "vertex":
-        updates["VERTEX_MODEL_NAME"] = model_name
-
+    updates: dict[str, str] = {
+        "CHAT_MODEL_NAME": model_name,
+        "VERTEX_MODEL_NAME": model_name,
+    }
     _write_env_file(_env_path, updates)
     apply_runtime_env(updates)
 
@@ -503,132 +464,27 @@ def save_settings(payload: SettingsPayload, request: Request) -> JSONResponse:
 
 
 @app.get("/api/models")
-async def list_models(list_region: str | None = Query(default=None)) -> JSONResponse:
-    """
-    返回当前后端可用的对话模型列表并验证凭据。
-    - vertex 后端：Gemini 模型列表 + 一次轻量 embed 调用验证 ADC 凭据。
-    - dashscope 后端：Qwen 模型列表 + 一次轻量 completions 调用验证 API Key
-      （compatible-mode 不支持 /v1/models 端点，用官方文档整理的静态列表）。
-
-    list_region 仅对 dashscope 后端有意义（china | intl）。
-    """
-    from model.factory import resolve_backend
-
-    if resolve_backend() == "vertex":
-        # P1-7：_list_models_vertex 内含一次同步 embed 调用，丢线程池执行避免卡事件循环
-        return await asyncio.to_thread(_list_models_vertex)
-
-    import httpx
-
-    env = _parse_env_file(_env_path)
-    api_key = env.get("DASHSCOPE_API_KEY", "").strip() or os.getenv("DASHSCOPE_API_KEY", "").strip()
-    base_url = env.get("DASHSCOPE_BASE_URL", "").strip() or os.getenv("DASHSCOPE_BASE_URL", "").strip()
-
-    env_is_intl = bool(base_url and "intl" in base_url)
-    if list_region == "intl":
-        list_is_intl = True
-    elif list_region == "china":
-        list_is_intl = False
-    else:
-        list_is_intl = env_is_intl
-
-    # ── 官方文档整理的精选列表（2026-04，来自 help.aliyun.com/zh/model-studio/getting-started/models）
-    _CHINA_MODELS = [
-        # Qwen3 系列（2025 最新旗舰）
-        "qwen3-max",
-        "qwen3-max-latest",
-        "qwen3-max-preview",
-        "qwen3.6-max-preview",
-        # 经典旗舰
-        "qwen-max",
-        "qwen-max-latest",
-        # Plus 系列
-        "qwen3.6-plus",
-        "qwen3.5-plus",
-        "qwen-plus",
-        "qwen-plus-latest",
-        # Turbo 系列（快速低成本）
-        "qwen-turbo",
-        "qwen-turbo-latest",
-        # Long 系列（超长上下文）
-        "qwen-long",
-        "qwen-long-latest",
-    ]
-    _INTL_MODELS = [
-        # 国际版独有 / 同步可用
-        "qwen3.6-max-preview",
-        "qwen3.6-plus",
-        "qwen3.5-plus",
-        "qwen-plus",
-        "qwen-plus-latest",
-        "qwen-turbo",
-        "qwen-turbo-latest",
-    ]
-
-    models = _INTL_MODELS if list_is_intl else _CHINA_MODELS
-
-    # ── 用一次极简 completions 请求验证 Key（始终按已保存地域的 endpoint）──
-    key_valid: bool | None = None
-    key_error: str = ""
-
-    if api_key:
-        compat_base = (
-            "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
-            if env_is_intl
-            else "https://dashscope.aliyuncs.com/compatible-mode/v1"
-        )
-        try:
-            async with httpx.AsyncClient(timeout=10) as client:
-                resp = await client.post(
-                    f"{compat_base}/chat/completions",
-                    headers={"Authorization": f"Bearer {api_key}"},
-                    json={
-                        "model": "qwen-turbo",
-                        "messages": [{"role": "user", "content": "hi"}],
-                        "max_tokens": 1,
-                    },
-                )
-            if resp.status_code in (200, 400):
-                # 400 也算 Key 有效（请求格式问题，非认证问题）
-                key_valid = True
-            elif resp.status_code == 401:
-                key_valid = False
-                key_error = "API Key 无效，请检查是否填写正确。"
-            else:
-                key_valid = None
-                key_error = f"验证请求返回 {resp.status_code}，无法确认。"
-        except Exception as exc:
-            key_valid = None
-            key_error = f"网络请求失败：{exc}"
-    else:
-        key_valid = False
-        key_error = "API Key 未配置。"
-
-    return JSONResponse({
-        "models": models,
-        "key_valid": key_valid,
-        "key_error": key_error,
-        "region": "intl" if list_is_intl else "china",
-    })
+async def list_models() -> JSONResponse:
+    """返回 Google Vertex AI 可用 Gemini 对话模型列表并验证 ADC 凭据。"""
+    return await asyncio.to_thread(_list_models_vertex)
 
 
 def _list_models_vertex() -> JSONResponse:
-    """Vertex/Gemini 后端的模型列表 + ADC 凭据验证（轻量 embed 调用）。"""
+    """Vertex AI Gemini 模型列表 + ADC 凭据验证（轻量 embed 调用）。"""
     from model.factory import resolve_chat_model_name
 
     current = resolve_chat_model_name()
     _GEMINI_MODELS = [
         current,
-        # Gemini 3.x 系列
         "gemini-3.8-flash",
-        "gemini-3.6-flash",
-        "gemini-3.5-flash",
-        # Gemini 2.5 系列
+        "gemini-4-hydrogen",
+        "gemini-4-neon",
+        "gemini-4-carbon",
+        "gemini-4-argon",
+        "gemini-3.5-flash-lite",
         "gemini-2.5-flash",
         "gemini-2.5-pro",
-        "gemini-2.0-flash",
     ]
-    # 去重保序
     models = list(dict.fromkeys(_GEMINI_MODELS))
 
     key_valid: bool | None = None
@@ -907,9 +763,7 @@ def kb_stats() -> JSONResponse:
         manifest["index"] = index_state
         save_manifest(manifest)
 
-    # 精排是否真的在跑：dashscope 账号欠费 / 本地模型未装时 _rerank 会静默降级成
-    # RRF 序，README 与 Guide 页却仍宣称"交叉编码器精排"。把真实状态暴露出来，
-    # 演示前一眼就能看出这个卖点当前是否生效（active=false 时 disabled_reason 给出原因）。
+    # 暴露精排实时激活状态（active=false 时通过 disabled_reason 给出降级原因）
     try:
         from rag.rag_service import rerank_status
 
@@ -982,12 +836,31 @@ def update_knowledge_from_website(
     return JSONResponse(result)
 
 
+def timed_stream(stream, lang, model):
+    started = perf_counter()
+    metrics = {"language": lang, "model": model, "searches": []}
+    while True:
+        # Starlette may schedule successive next() calls in different thread contexts.
+        token = active.set(metrics)
+        try:
+            chunk = next(stream, None)
+        finally:
+            active.reset(token)
+        if chunk is None:
+            break
+        if not chunk.startswith(("__THINK__", "__THOUGHT__")):
+            metrics.setdefault("firstTextMs", ms(started))
+        yield json.dumps({"delta": chunk},ensure_ascii=False) + "\n"
+    metrics["totalMs"] = ms(started)
+    yield json.dumps({"metrics": metrics}) + "\n"
+
+
 @app.post("/api/chat")
 async def chat(payload: ChatRequest, request: Request) -> StreamingResponse:
-    if not _dashscope_configured():
+    if not _vertex_configured():
         raise HTTPException(
             status_code=400,
-            detail="LLM backend is not configured. Please set it in /settings.",
+            detail="Vertex AI backend is not configured. Check VERTEX_PROJECT_ID and GOOGLE_APPLICATION_CREDENTIALS.",
         )
 
     message = payload.message.strip()
@@ -1000,22 +873,27 @@ async def chat(payload: ChatRequest, request: Request) -> StreamingResponse:
     # STUDENT_EXACT of SessionAuthFilter). Direct access to ftsm-rag skips it.
     student_id = request.headers.get("X-Student-Id") or None
 
-    return StreamingResponse(
-        stream_chat_answer(
+    chosen_model = _normalize_chat_model(payload.model)
+
+    lang = response_language(message)
+    stream = stream_chat_answer(
             message=message,
             conversation_id=conversation_id,
             conversation_store=conv_store,
             semantic_cache=semantic_cache,
-            get_agent=_get_agent,
-            cache_namespace=_cache_namespace,
+            get_agent=lambda: _get_agent(chosen_model, lang),
+            cache_namespace=lambda: _cache_namespace(chosen_model) + "|reply=" + lang,
             max_history_turns=MAX_HISTORY_TURNS,
             student_id=student_id,
-        ),
-        media_type="text/plain; charset=utf-8",
+        )
+    return StreamingResponse(
+        timed_stream(stream, lang, chosen_model) if payload.with_metrics else stream,
+        media_type="application/x-ndjson" if payload.with_metrics else "text/plain; charset=utf-8",
         headers={
             "Cache-Control": "no-cache",
             "X-Accel-Buffering": "no",
             "X-Conversation-Id": conversation_id,
+            "X-Chat-Model": chosen_model,
         },
     )
 

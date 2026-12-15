@@ -16,9 +16,9 @@ export function useSettings() {
     }
   }, []);
 
-  const loadModels = useCallback(async (region?: string) => {
+  const loadModels = useCallback(async () => {
     try {
-      const data = await api.models(region);
+      const data = await api.models();
       setModels(data);
       return data;
     } catch {
@@ -26,20 +26,17 @@ export function useSettings() {
     }
   }, []);
 
-  const save = useCallback(
-    async (updates: { dashscope_api_key: string; dashscope_base_url: string; chat_model_name: string }) => {
-      setSaving(true);
-      try {
-        await api.settings.save(updates);
-        return true;
-      } catch {
-        return false;
-      } finally {
-        setSaving(false);
-      }
-    },
-    []
-  );
+  const save = useCallback(async (updates: { chat_model_name: string }) => {
+    setSaving(true);
+    try {
+      await api.settings.save(updates);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }, []);
 
   return { settings, models, saving, load, loadModels, save };
 }

@@ -1,5 +1,7 @@
 # FTSM-RAG
 
+**Career build** · [Isolated Docker launch, multilingual chat and evaluation](docs/CAREER.md) · Run `bash scripts/career.sh up` and open http://127.0.0.1:18080.
+
 A **Retrieval-Augmented Generation (RAG)** assistant for UKM FTSM student information, delivered as a **dual-stack microservices graduation project**: Java business services (Spring Boot 3) + a Python AI service (FastAPI + LangChain), integrated through **RabbitMQ events** behind a single gateway.
 
 > Legacy monolith heritage: the retrieval core (three-stage hybrid search + rerank + evaluation suite) comes from the single-app version; the delivery has been restructured into services. The desktop (PyInstaller/Tauri) packaging of the legacy version is frozen and archived under `desktop/`.
@@ -29,17 +31,16 @@ A **Retrieval-Augmented Generation (RAG)** assistant for UKM FTSM student inform
 
 ## Key Features
 
-- **Three-stage retrieval** — multi-query vector search (ChromaDB) + BM25 keyword search, fused with RRF, then re-ranked by the provider set in `config/rag.yml` (`rerank.provider`):
+- **Three-stage hybrid retrieval** — multi-query dense retrieval (`gemini-embedding-001`, 3072-dim L2-normalised in ChromaDB HNSW) + BM25 keyword search, fused via Reciprocal Rank Fusion ($k=60$), and re-ranked by Google Discovery Engine Semantic Ranker (`semantic-ranker-512@004`, configured via `config/rag.yml`):
 
-  | provider | how it re-ranks | requires | measured |
-  | --- | --- | --- | --- |
-  | `none` | keeps RRF order | — | — |
-  | `dashscope` | `gte-rerank-v2` cross-encoder | a DashScope key **in good standing** | ~100 ms |
-  | `vertex` | LLM listwise re-rank via the Vertex Gemini chat model | nothing extra (reuses the chat backend) | ~3.2 s warm |
-  | `local` | `sentence-transformers` CrossEncoder | `pip install sentence-transformers` + a model name | local CPU |
-  | `auto` | follows the chat backend: `dashscope` → DashScope if keyed; `vertex` → `none` | — | — |
+  | provider | how it re-ranks | model / notes |
+  | --- | --- | --- |
+  | `vertex_rank` | Google Discovery Engine native Semantic Ranker (production default) | `semantic-ranker-512@004` (~0.41 s) |
+  | `vertex` | LLM listwise re-ranking via Vertex AI Gemini chat model | `gemini-3.8-flash` |
+  | `local` | Local `sentence-transformers` CrossEncoder | local CPU |
+  | `none` | Keeps RRF fusion order | ablation baseline |
 
-  Re-ranking is **decoupled from the chat backend** and degrades non-silently: when the provider is unavailable the process logs one reason, keeps serving RRF order, and reports `rerank.active = false` plus `disabled_reason` from `GET /api/kb/stats`. Note `auto` resolves to `none` on the Vertex backend — the Vertex Ranking API is a separately-billed product (not enabled for this project), and the LLM listwise path costs ~3.2 s/query, so that trade-off is left to an explicit `provider: vertex`.
+  Re-ranking degrades non-silently: if unavailable, the service logs the reason once, serves RRF order, and reports `rerank.active = false` plus `disabled_reason` on `GET /api/kb/stats`.
 - **Dual-threshold rejection** — a query is answered only if one of these admits it, otherwise a fixed no-answer refusal is returned instead of a hallucination:
   1. **dense** — max cosine between the query vector and the top candidate chunks ≥ `dense_cosine_min` (0.66); computed explicitly because the Chroma collection is L2, so retrieval scores cannot be used as cosine;
   2. **BM25** — query-term coverage ≥ `bm25_coverage_min` (0.30) **and** ≥ `bm25_min_matches` (2) genuinely distinctive terms actually matched;
@@ -96,7 +97,7 @@ environment, so anything they need must be exported before launch (this is what
 | RabbitMQ | — | `FTSM_RABBITMQ_HOST` / `FTSM_RABBITMQ_PORT` / `FTSM_RABBITMQ_USER` / `FTSM_RABBITMQ_PASSWORD` |
 | Session signing | — | `FTSM_SESSION_SECRET` (shared by gateway + user service; **both fall back to the same dev default**, so overriding it on only one side breaks every login) |
 | Admin key | `ADMIN_API_KEY` | `ADMIN_API_KEY` (gateway returns **500** on admin routes when unset) |
-| LLM | `DASHSCOPE_API_KEY`, `LLM_BACKEND`, `VERTEX_*`, `GOOGLE_APPLICATION_CREDENTIALS` | — (Python only) |
+| LLM | `LLM_BACKEND=vertex`, `VERTEX_PROJECT_ID`, `VERTEX_LOCATION`, `VERTEX_MODEL_NAME`, `VERTEX_EMBEDDING_MODEL`, `GOOGLE_APPLICATION_CREDENTIALS` | — (Python only) |
 
 `GOOGLE_APPLICATION_CREDENTIALS` in `.env` points at the container path `/ftsm/.gcp/...`;
 in host mode it must point at the repo's `.gcp/` copy instead — `stack_up.sh` rewrites
@@ -125,9 +126,7 @@ index state back over HTTP (see *Authority boundary* above).
 
 ## Development Notes
 
-- **Frontend**: the tracked UI (`web/guide.html` + `web/static/guide.js` for the English
-  student portal, `web/legacy.html` + `web/static/legacy.js` for the legacy single-app
-  view) calls the API with relative paths, so it works unchanged behind the gateway.
+- **Frontend**: React + TypeScript + Ant Design SPA (`desktop/src`, compiled into `desktop/dist` and served by `ftsm-rag`), with guide static assets under `web/static/`.
 - **Database schema**: `docs/sql/schema.sql` (auto-applied by the MySQL container on first start). Epoch-second timestamps keep parity with the legacy Python contracts.
 - **Build verification**: `mvn compile` (Java 17) passes for all five modules; Python sources pass `py_compile`. Runtime smoke tests require the infrastructure containers.
 - **Desktop packaging** (PyInstaller/Tauri) is frozen with the legacy delivery; run the services with `docker compose` + `mvn`/`uvicorn` instead.

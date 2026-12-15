@@ -44,6 +44,16 @@ SIMILAR_QUESTIONS = {
     "facilities": "List facilities and services available at FTSM.",
     "admissions": "Summarize admission requirements for FTSM postgraduate programs.",
     "exam_schedule": "Give me final exam schedule information and what I should check.",
+    "scholarship_ukm": "What scholarships and financial aid can UKM postgraduate students apply for?",
+    "scholarship_mis": "Tell me about Malaysia International Scholarship (MIS) and its application process.",
+    "master_coordinator": "Who is the FTSM coursework master programme coordinator?",
+    "public_holidays": "What are the Malaysian public holidays in 2026-2027 for students?",
+    "faculty_map_rooms": "Where can I find the lecture rooms and blocks on the FTSM map?",
+    "ukm_health_check_campus": "What are the steps, fee, and window number for the UKM Health Centre medical check?",
+    "cscse_degree_certification_steps": "How do I apply for CSCSE degree certification and what documents are needed?",
+    "visa_renewal_zh": "中国留学生办理签证续签需要准备哪些材料？",
+    "health_check_zh": "去UKM校医院做新生体检费用是多少，要去几号窗口？",
+    "scholarship_ms": "Apakah biasiswa dan bantuan kewangan untuk pelajar pascasiswazah di UKM?",
 }
 
 

@@ -1,0 +1,21 @@
+Title: UKM Postgraduate Thesis Formatting (Gaya UKM), Viva Voce & Study Deferment Guidelines
+Source: Pusat Pengurusan Akademik (PPA) & UKM Graduate Centre (ukm.my)
+Category: Official Academic Policy — Thesis, Viva & Deferment (论文格式 / 答辩 / 休学)
+
+1. Gaya UKM Thesis Formatting Standards
+- All UKM postgraduate theses, dissertations, and project reports must comply strictly with Panduan Penulisan Tesis Gaya UKM.
+- Official Microsoft Word (.dotx) and LaTeX templates are provided by PPA / Graduate Centre to enforce margins, heading styles, table/figure captions, and preliminary pages.
+- Typography & Pagination: Standard body text uses 12-point Times New Roman (tables typically use 10-point single-spaced). Preliminary pages use lowercase Roman numerals (hidden on the title page), while Arabic numerals begin at Chapter 1 (hidden on the opening page of each chapter).
+
+2. Viva Voce (Oral Examination / Peperiksaan Lisan)
+- Candidates must submit a Notice of Thesis Submission for Examination ahead of submitting their softbound thesis for internal and external examination.
+- Possible Viva Voce Outcomes:
+  (a) Pass with minor corrections (typographical, formatting, or minor textual refinements).
+  (b) Pass with major corrections (structured revisions or supplementary analysis within 4 to 9 months).
+  (c) Re-examination required or Fail (if structural weaknesses invalidate core conclusions).
+- Post-Viva: Candidates must obtain examiner/supervisor sign-offs and verify strict Gaya UKM compliance before final hardbound/electronic submission.
+
+3. Study Deferment (Penangguhan Pengajian / Tangguh Pengajian)
+- Postgraduate students who need to pause their studies temporarily must submit the official application form Borang Permohonan Penangguhan Pengajian (form code UKM-SPKPPP-PT(PdP)-03-AK03-BO01).
+- Valid grounds include documented health issues (accompanied by an official medical report), financial difficulties, or other compelling personal/professional circumstances.
+- Applications require endorsement from the main supervisor and the faculty postgraduate secretariat before university-level approval.

@@ -180,7 +180,7 @@ class SemanticCache:
     # ------------------------------------------------------------------ #
 
     def _embed(self, text: str) -> list[float]:
-        """将文本向量化（当前后端：Vertex gemini-embedding-001 或 DashScope）"""
+        """将文本向量化（Google Vertex AI gemini-embedding-001）"""
         return get_embed_model().embed_query(text)
 
     def _embed_cached(self, text: str) -> list[float]:

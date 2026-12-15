@@ -9,23 +9,29 @@ interface Props {
   accent?: "blue" | "green" | "amber" | "purple" | "red";
 }
 
-const accentColors: Record<string, string> = {
-  blue: "#2e6da4",
-  green: "#22c55e",
-  amber: "#f59e0b",
-  purple: "#8b5cf6",
-  red: "#ef4444",
+const accentDots: Record<string, string> = {
+  blue: "#0b57d0",
+  green: "#146c2e",
+  amber: "#b06000",
+  purple: "#7c3aed",
+  red: "#b3261e",
 };
 
 export default function StatsCard({ label, value, sub, accent }: Props) {
   return (
-    <div
-      className="stats-card"
-      style={accent ? { borderLeftColor: accentColors[accent] } : undefined}
-    >
+    <div className="stats-card gemini-stats-card">
+      <div className="gemini-stats-head">
+        <span className="stats-card-label">{label}</span>
+        {accent && (
+          <span
+            className="gemini-stats-dot"
+            style={{ background: accentDots[accent] }}
+            aria-hidden="true"
+          />
+        )}
+      </div>
       <div className="stats-card-value">{value}</div>
-      <div className="stats-card-label">{label}</div>
-      {sub && <Text type="secondary" style={{ fontSize: 11 }}>{sub}</Text>}
+      {sub && <Text type="secondary" className="gemini-stats-sub">{sub}</Text>}
     </div>
   );
 }

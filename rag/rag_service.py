@@ -7,10 +7,8 @@ RAG 摘要服务：检索参考文档，并将问题与上下文一并发送给�
   3. RRF（Reciprocal Rank Fusion）融合排序 → 交叉编码器精排
 
 精排（reranking）由 config/rag.yml 的 rerank.provider 决定：
-  none / dashscope(gte-rerank-v2) / local(sentence-transformers CrossEncoder) / auto。
-**精排与对话后端解耦**——此前它被 resolve_backend() == "vertex" 直接短路，
-导致 vertex 部署下声称为"交叉编码器重排"的实际只是原序截断。现在只依赖
-provider 配置；不可用时降级为融合序并在日志中留痕（不再静默 pass）。
+  vertex_rank(Discovery Engine semantic-ranker-512@004) / vertex(Gemini listwise) / local(CrossEncoder) / none / auto。
+不可用时自动降级为 RRF 融合序并在日志中留痕。
 
 门限阈值同样来自 config/rag.yml，标定脚本 scripts/calibrate_dense_threshold.py。
 """
@@ -30,6 +28,8 @@ from langchain_core.documents import Document
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import PromptTemplate
 from rank_bm25 import BM25Okapi
+from utils.answer_language import response_language, no_answer, instruction
+from utils.request_metrics import record_search, ms
 
 from model.factory import get_chat_model
 from rag.gates import evaluate
@@ -105,6 +105,78 @@ def _max_context_docs() -> int:
     return max(1, _cfg_int(_retrieval_conf(), "max_context_docs", _RERANK_TOP_N))
 
 
+# ── 消融实验开关（论文第四章 4.3.x/4.4.x）──────────────────────────────────
+# 同名环境变量优先于 config/rag.yml，便于评测脚本不落盘切换实验变体。
+
+def _ablation_env(name: str) -> str | None:
+    value = os.getenv(name)
+    return value.strip().lower() if value and value.strip() else None
+
+
+def _retrieval_mode() -> str:
+    """检索路消融：hybrid（双路）| dense_only | bm25_only。"""
+    mode = _ablation_env("FTSM_RETRIEVAL_MODE") or str(
+        _retrieval_conf().get("mode", "hybrid")
+    ).strip().lower()
+    return mode if mode in {"hybrid", "dense_only", "bm25_only"} else "hybrid"
+
+
+def _fusion_mode() -> str:
+    """融合策略消融：rrf | weighted（线性加权）。"""
+    fusion = _ablation_env("FTSM_FUSION") or str(
+        _retrieval_conf().get("fusion", "rrf")
+    ).strip().lower()
+    return fusion if fusion in {"rrf", "weighted"} else "rrf"
+
+
+def _gate_enabled() -> bool:
+    """证据门限开关；消融实验测纯检索排序时应关闭。"""
+    gate = _ablation_env("FTSM_GATE")
+    if gate is not None:
+        return gate not in {"off", "false", "0", "no"}
+    return bool(_retrieval_conf().get("gate", True))
+
+
+def _weighted_dense_weight() -> float:
+    """线性加权融合中稠密路的权重（BM25 路为 1-w）；限 (0,1)。"""
+    try:
+        weight = float(_retrieval_conf().get("weighted_dense_weight", 0.5))
+    except (TypeError, ValueError):
+        weight = 0.5
+    return min(0.99, max(0.01, weight))
+
+
+def _weighted_fuse(
+    ranked_lists: list[list[Document]],
+    dense_weight: float = 0.5,
+) -> list[Document]:
+    """
+    线性加权分数融合（Weighted Score Fusion），作为 RRF 的消融对照。
+
+    每路用「归一化倒数排名」当分：rank=1 得 1.0，rank=n 得 1/n，再按路加权求和。
+    与 RRF 的 1/(k+rank) 相比，线性加权对头部排名的区分度更大，
+    但需要手动调权重且对列表长度差异敏感 —— 这正是论文 4.4.2 要对比的点。
+    去重键与 _rrf_fuse 一致（chunk_id 优先，正文前缀兜底）。
+    """
+    dedupe_chars = _rrf_dedupe_chars()
+    sparse_weight = 1.0 - dense_weight
+    scores: dict[str, float] = {}
+    doc_map: dict[str, Document] = {}
+
+    for index, ranked in enumerate(ranked_lists):
+        weight = dense_weight if index == 0 else sparse_weight
+        total = len(ranked)
+        if total == 0:
+            continue
+        for rank, doc in enumerate(ranked, start=1):
+            key = str((doc.metadata or {}).get("chunk_id") or "") or doc.page_content[:dedupe_chars]
+            scores[key] = scores.get(key, 0.0) + weight * (1.0 / rank)
+            doc_map[key] = doc
+
+    sorted_keys = sorted(scores, key=lambda k_: scores[k_], reverse=True)
+    return [doc_map[k] for k in sorted_keys]
+
+
 # ── 重排器状态与降级留痕 ────────────────────────────────────────────────────
 # 命中"非重试类"故障（欠费/配额/API 未开通/依赖缺失）后，本进程内不再重试，
 # 避免每次检索都白付一次失败请求的延迟。
@@ -172,25 +244,8 @@ def _resolve_rerank_provider() -> str:
         return "none"
     provider, _, _ = _rerank_conf()
     if provider == "auto":
-        # auto 的语义是"挑一个当下真的能用的"。
-        # 注意不能只看 DASHSCOPE_API_KEY 是否存在：本项目 .env 里长期留着这个
-        # **legacy** key（对话与向量早已迁到 Vertex），照它判断会把 vertex 部署
-        # 也导到 dashscope，而后者可能正因账号欠费直接 400 —— 表现为"精排悄悄没跑"。
-        # 故改为跟随当前对话后端。
-        from model.factory import resolve_backend
-
-        if resolve_backend() == "dashscope":
-            return "dashscope" if os.getenv("DASHSCOPE_API_KEY", "").strip() else "none"
-        # vertex：Ranking API（Discovery Engine）是独立付费产品，本项目实测 403 未开通；
-        # LLM listwise 可用但约 8s/次，不适合当默认。两条都不做 auto。
-        _warn_once(
-            "rerank-auto-vertex",
-            "[rerank] auto 在 vertex 后端下回退为 none（Vertex Ranking API 未开通、"
-            "LLM listwise 约 8s/次不适合做默认）。如需重排请显式设置 config/rag.yml 的 "
-            "rerank.provider: vertex | local | dashscope。",
-        )
-        return "none"
-    if provider not in {"none", "dashscope", "local", "vertex"}:
+        return "vertex_rank"
+    if provider not in {"none", "local", "vertex", "vertex_rank"}:
         _warn_once(
             "rerank-provider",
             f"[rerank] config/rag.yml 里 provider={provider!r} 不是合法值，按 none 处理。",
@@ -323,32 +378,6 @@ def _rrf_fuse(
     return [doc_map[k] for k in sorted_keys]
 
 
-def _rerank_dashscope(query: str, docs: list[Document], top_n: int) -> list[Document] | None:
-    """DashScope gte-rerank-v2（交叉编码器）。返回 None 表示本次降级。"""
-    from model.factory import apply_dashscope_endpoint
-
-    apply_dashscope_endpoint()
-    import dashscope  # type: ignore
-
-    resp = dashscope.TextReRank.call(
-        model="gte-rerank-v2",
-        query=query,
-        documents=[d.page_content for d in docs],
-        top_n=min(top_n, len(docs)),
-        return_documents=False,
-        api_key=os.getenv("DASHSCOPE_API_KEY", ""),
-    )
-    if resp.status_code != 200:
-        message = f"HTTP {resp.status_code} {getattr(resp, 'code', '')} {getattr(resp, 'message', '')}"
-        if _is_non_retryable(message):
-            _disable_rerank(f"dashscope gte-rerank-v2 不可用：{message.strip()[:200]}")
-        else:
-            _warn_once("rerank-dashscope-http", f"[rerank] dashscope 调用失败，本次降级：{message.strip()[:200]}")
-        return None
-    indices = [r.index for r in resp.output.results]
-    return [docs[i] for i in indices if 0 <= i < len(docs)]
-
-
 def _rerank_local(query: str, docs: list[Document], top_n: int, model_name: str) -> list[Document] | None:
     """本地交叉编码器（sentence-transformers CrossEncoder）。返回 None 表示降级。
 
@@ -394,14 +423,7 @@ index exactly once. Example: [2, 0, 1]"""
 
 
 def _message_text(response: Any) -> str:
-    """把模型回复统一成纯文本。
-
-    **后端差异**：Vertex(Gemini) 经 LangChain 返回的 `content` 是**内容块列表**
-    （`[{'type':'text','text':...}, ...]`，还夹带 `thought_signature`），
-    而 DashScope / OpenAI 兼容后端返回纯字符串。若直接 `str(content)`，
-    Vertex 下拿到的是 Python repr（`"[{'type': 'text', ...}]"`），
-    解析器会永远失败 —— 表现为「vertex 重排静默不可用」。
-    """
+    """将 LangChain 模型回复统一转换为纯文本（兼容 Vertex Gemini content blocks 列表与字符串）。"""
     content = getattr(response, "content", response)
     if isinstance(content, str):
         return content
@@ -452,16 +474,7 @@ def _parse_rerank_order(raw: str, count: int) -> list[int] | None:
 
 
 def _rerank_vertex(query: str, docs: list[Document], top_n: int) -> list[Document] | None:
-    """用当前对话后端（Vertex Gemini）做 listwise 重排。
-
-    为什么需要这条路径：Vertex 的 Ranking API（Discovery Engine）是独立付费产品，
-    本项目 rag-fist 实测返回 403 not enabled；dashscope 的 gte-rerank-v2 又可能因
-    账号欠费不可用。这条路径复用**已经可用**的 Gemini 对话模型，是 vertex 部署下
-    唯一开箱可用的重排方式。
-
-    代价是慢：实测约 7.9s/次（对比 gte-rerank-v2 的百毫秒级），因此只做显式
-    opt-in（rerank.provider: vertex），不放进 auto。
-    """
+    """用当前对话后端（Vertex Gemini）做 LLM listwise 重排（作为原生 Semantic Ranker 的消融对照）。"""
     from model.factory import get_chat_model
 
     passages = "\n".join(
@@ -477,6 +490,69 @@ def _rerank_vertex(query: str, docs: list[Document], top_n: int) -> list[Documen
         )
         return None
     return [docs[i] for i in order[:top_n]]
+
+
+def _rerank_vertex_rank(query: str, docs: list[Document], top_n: int, model_name: str) -> list[Document] | None:
+    """Vertex AI Search（Discovery Engine）原生 semantic-ranker 重排。
+
+    与 _rerank_vertex（LLM listwise）的本质区别：这是 Google 托管的**专用语义
+    重排模型**（REST 直调，无 prompt 组装），延迟百毫秒级、按查询计费。
+    rag-fist 项目于 2026-10-26 开通 Discovery Engine API 后此路径可用
+    （此前实测 403 not enabled，故当年只留了 LLM listwise 这条路）。
+
+    模型由 rerank.model 指定（默认 semantic-ranker-512@004）；
+    返回 None 表示本次降级为融合序。
+    """
+    from urllib.error import HTTPError
+    from urllib.request import Request, urlopen
+
+    try:
+        from model.factory import _ensure_vertex_adc_path
+
+        _ensure_vertex_adc_path()
+        import google.auth
+        import google.auth.transport.requests
+
+        creds, _ = google.auth.default(
+            scopes=["https://www.googleapis.com/auth/cloud-platform"]
+        )
+        creds.refresh(google.auth.transport.requests.Request())
+        project = os.getenv("VERTEX_PROJECT_ID", "").strip() or "rag-fist"
+        model = model_name or "semantic-ranker-512@004"
+        url = (
+            "https://discoveryengine.googleapis.com/v1/projects/"
+            f"{project}/locations/global/rankingConfigs/default_ranking_config:rank"
+        )
+        payload = json.dumps({
+            "model": model,
+            "query": query,
+            "records": [
+                {"id": str(i), "content": (doc.page_content or "")[:1200]}
+                for i, doc in enumerate(docs)
+            ],
+        }).encode("utf-8")
+        req = Request(url, data=payload, headers={
+            "Authorization": f"Bearer {creds.token}",
+            "Content-Type": "application/json",
+        })
+        with urlopen(req, timeout=30) as resp:
+            data = json.loads(resp.read())
+
+        order = [int(r["id"]) for r in data.get("records", [])]
+        if not order:
+            _warn_once("rerank-vertex-rank-empty", "[rerank] vertex_rank 返回空结果，本次降级。")
+            return None
+        return [docs[i] for i in order[:top_n]]
+    except HTTPError as exc:
+        message = f"HTTP {exc.code} {exc.read().decode(errors='ignore')[:200]}"
+        if _is_non_retryable(message):
+            _disable_rerank(f"vertex_rank 不可用：{message}")
+        else:
+            _warn_once("rerank-vertex-rank", f"[rerank] vertex_rank 调用失败，本次降级：{message}")
+        return None
+    except Exception as exc:
+        _warn_once("rerank-vertex-rank-exc", f"[rerank] vertex_rank 异常，本次降级：{str(exc)[:200]}")
+        return None
 
 
 def _rerank(
@@ -508,10 +584,10 @@ def _rerank(
     _, model_name, _ = _rerank_conf()
     started = time.perf_counter()
     try:
-        if provider == "dashscope":
-            ranked = _rerank_dashscope(query, docs, top_n)
-        elif provider == "vertex":
+        if provider == "vertex":
             ranked = _rerank_vertex(query, docs, top_n)
+        elif provider == "vertex_rank":
+            ranked = _rerank_vertex_rank(query, docs, top_n, model_name)
         else:
             ranked = _rerank_local(query, docs, top_n, model_name)
     except Exception as exc:
@@ -788,6 +864,8 @@ def _publish_retrieval_log(
     发送失败只记一条限流日志——此前是 `except Exception: pass`，
     导致 MQ 断链时检索日志静默丢失、质量看板恒为空且无人知晓。
     """
+    if os.getenv("FTSM_EVALUATION") == "1":
+        return
     try:
         from rag.mq_events import publish_soon
 
@@ -899,7 +977,7 @@ class RagSummarizeService(object):
 
     # ── 检索 ─────────────────────────────────────────────────────────────────
 
-    def _vector_retrieve_all(self, queries: list[str]) -> list[Document]:
+    def _vector_retrieve_all(self, queries: list[str], trace: dict | None = None) -> list[Document]:
         """对所有扩展查询并发地执行向量检索，按「轮转交错」确定性合并。
 
         为什么必须确定序：此前用 `as_completed` 边完成边 append，合并顺序取决于
@@ -918,12 +996,16 @@ class RagSummarizeService(object):
         if not queries:
             return []
 
+        began = time.perf_counter()
         try:
             vectors = _query_vectors(queries)
         except Exception as exc:
             _warn_once("vector-batch-embed", f"[vector] 批量向量化查询失败：{exc}")
             vectors = []
 
+        if trace is not None:
+            trace["embeddingMs"] = ms(began)
+        began = time.perf_counter()
         k = _vector_k()
         ranked_lists: list[list[Document]] = []
         for q, vec in zip(queries, vectors):
@@ -936,6 +1018,8 @@ class RagSummarizeService(object):
             except Exception as exc:
                 _warn_once("vector-subquery", f"[vector] 扩展查询检索失败，本次跳过：{exc}")
                 ranked_lists.append([])
+        if trace is not None:
+            trace["vectorSearchMs"] = ms(began)
 
         docs: list[Document] = []
         seen: set[str] = set()
@@ -1028,39 +1112,69 @@ class RagSummarizeService(object):
         三阶段检索 + 证据门限准入 + 查询日志（MQ fire-and-forget）：
           1. 向量检索（多查询并发）与 BM25 检索并行执行
           2. 证据门限：稠密余弦 / 词面重叠 / BM25 覆盖率三路任一过线才继续，否则拒答（返回空）
-          3. RRF 融合
+          3. RRF 融合（或线性加权融合，由 retrieval.fusion 决定）
           4. 交叉编码器精排（config/rag.yml 的 rerank.provider）
         trace 为可选的输出参数，回填门限判定与精排状态，供调用方与日志消费。
+
+        消融开关（论文第四章实验用，见 config/rag.yml retrieval 段注释）：
+          - retrieval.mode: hybrid | dense_only | bm25_only
+          - retrieval.fusion: rrf | weighted
+          - retrieval.gate: false 时跳过门限，直接融合排序
         """
         started = time.perf_counter()
+        mode = _retrieval_mode()
         queries = preprocessor.process(query)
+        trace = trace if trace is not None else {}
+        trace["preprocessMs"] = ms(started)
+        recall_started = time.perf_counter()
 
-        # ① 向量检索 与 BM25 检索 并行执行（ThreadPoolExecutor）
+        # ① 向量检索 与 BM25 检索 并行执行（ThreadPoolExecutor）；
+        #    消融模式下只跑被保留的那一路（另一路置空列表）
+        run_vector = mode in {"hybrid", "dense_only"}
+        run_bm25 = mode in {"hybrid", "bm25_only"}
+        vector_ranked: list[Document] = []
+        bm25_ranked: list[Document] = []
+        def timed_sparse():
+            began = time.perf_counter()
+            result = self._bm25_retrieve(queries, _bm25_k())
+            return result, ms(began)
+
         with ThreadPoolExecutor(max_workers=2) as pool:
-            vec_future = pool.submit(self._vector_retrieve_all, queries)
-            bm25_future = pool.submit(self._bm25_retrieve, queries, _bm25_k())
-            vector_ranked = vec_future.result()
-            bm25_ranked = bm25_future.result()
+            vec_future = pool.submit(self._vector_retrieve_all, queries, trace) if run_vector else None
+            bm25_future = pool.submit(timed_sparse) if run_bm25 else None
+            if vec_future is not None:
+                vector_ranked = vec_future.result()
+            if bm25_future is not None:
+                bm25_ranked, trace["bm25Ms"] = bm25_future.result()
 
-        # ② 证据门限准入（拒答）
+        trace.update(recallMs=ms(recall_started), denseCount=len(vector_ranked), bm25Count=len(bm25_ranked))
+        # ② 证据门限准入（拒答）；gate=false 时跳过（消融实验测纯检索排序）
         dense_cosine = self._max_dense_cosine(queries, vector_ranked)
-        reject, gate_detail = evaluate(
-            query,
-            vector_ranked,
-            bm25_ranked,
-            dense_cosine=dense_cosine,
-            candidate_queries=queries,
-        )
-        if trace is not None:
-            trace["gate"] = gate_detail
-            trace["denseCosine"] = dense_cosine
-        if reject:
-            _publish_retrieval_log(query, [], started, gate=gate_detail)
-            return []
+        gate_detail: dict[str, Any] | None = None
+        if _gate_enabled():
+            reject, gate_detail = evaluate(
+                query,
+                vector_ranked,
+                bm25_ranked,
+                dense_cosine=dense_cosine,
+                candidate_queries=queries,
+            )
+            if trace is not None:
+                trace["gate"] = gate_detail
+                trace["denseCosine"] = dense_cosine
+            if reject:
+                record_search(trace, 0, started)
+                _publish_retrieval_log(query, [], started, gate=gate_detail)
+                return []
 
-        # ③ RRF 融合
-        fused = _rrf_fuse([vector_ranked, bm25_ranked], k=_rrf_k())
+        fusion_started=time.perf_counter()
+        # ③ 融合：RRF（默认）或线性加权（消融对照）
+        if _fusion_mode() == "weighted":
+            fused = _weighted_fuse([vector_ranked, bm25_ranked], _weighted_dense_weight())
+        else:
+            fused = _rrf_fuse([vector_ranked, bm25_ranked], k=_rrf_k())
 
+        trace["fusionMs"] = ms(fusion_started)
         # ④ 交叉编码器精排
         top_n = _max_context_docs()
         if top_n > 0 and fused:
@@ -1069,6 +1183,7 @@ class RagSummarizeService(object):
             )
         else:
             final = _apply_source_weight(_apply_query_boost(query, fused[: max(top_n, 6)]))
+        record_search(trace, len(final), started)
         _publish_retrieval_log(query, final, started, gate=gate_detail)
         return final
 
@@ -1209,24 +1324,36 @@ class RagSummarizeService(object):
             parts.append(f"Sources:\n{sources}")
         return "\n\n".join(parts)
 
-    def rag_summarize(self, query: str) -> str:
-        """独立完整 RAG 问答（保留给 scripts/evaluate_rag.py 等非 Agent 离线评测脚本）。"""
-        trace: dict[str, Any] = {}
-        context_docs = self.retriever_docs(query, trace=trace)
+    def generate_from_docs(
+        self, query: str, context_docs: list[Document], trace: dict[str, Any]
+    ) -> str:
+        """Generate the answer body from an existing retrieval, without appending excerpts."""
         # 复核用同一份门限判定：若稠密余弦已过线，不再用词面重叠二次否决
         # （否则中文/同义表达会在这一步被误判成「无证据」而拒答）
         if not _has_retrieval_signal(
             query, context_docs, dense_cosine=trace.get("denseCosine")
         ):
-            return NO_ANSWER_MESSAGE
+            return no_answer(response_language(query), NO_ANSWER_MESSAGE)
         context = self._build_context(context_docs)
-        answer = self._get_chain().invoke({"input": query, "context": context}).strip()
+        answer = self._get_chain().invoke({"input": query, "context": context,
+            "language_instruction": instruction(response_language(query))}).strip()
+        return answer
+
+    def format_response(self, answer: str, context_docs: list[Document]) -> str:
+        if answer in {no_answer(lang, NO_ANSWER_MESSAGE) for lang in ("en","zh-Hans","zh-Hant","ms")}:
+            return answer
         reliability = self.format_source_reliability(context_docs)
         sources = self.format_sources(context_docs)
         if sources:
             reliability_block = f"\n\n{reliability}" if reliability else ""
             return f"{answer}{reliability_block}\n\nSources:\n{sources}"
         return answer
+
+    def rag_summarize(self, query: str) -> str:
+        """Preserve the full text response for existing callers."""
+        trace: dict[str, Any] = {}
+        docs = self.retriever_docs(query, trace=trace)
+        return self.format_response(self.generate_from_docs(query, docs, trace), docs)
 
 
 if __name__ == "__main__":
