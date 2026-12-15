@@ -131,31 +131,9 @@ def _extract_image_text_vertex(
     return str(content).strip()
 
 
-def _extract_image_text_dashscope(
-    image_base64: str, prompt_text: str, image_model_name: str
-) -> str:
-    """DashScope Qwen-VL（dashscope 回滚后端）。"""
-    from dashscope import MultiModalConversation
-
-    messages = [
-        {
-            "role": "user",
-            "content": [
-                {"image": f"data:image/jpeg;base64,{image_base64}"},
-                {"text": prompt_text},
-            ],
-        }
-    ]
-    response = MultiModalConversation.call(model=image_model_name, messages=messages)
-    if response.status_code != 200:
-        raise RuntimeError(f"DashScope vision API error: {response.message}")
-    return response.output.choices[0].message.content[0]["text"]
-
-
 def image_loader(filepath: str) -> list[Document]:
     """
-    Extract text from images using the configured vision-capable chat model
-    (Gemini via Vertex AI, or Qwen-VL when running the dashscope backend).
+    Extract text from images using Google Vertex AI Gemini multimodal vision.
 
     Args:
         filepath: Path to image file (png, jpg, jpeg, webp, gif)
@@ -183,18 +161,9 @@ def image_loader(filepath: str) -> list[Document]:
         prompt_text = """请仔细分析这张图片，并提取其中所有可读的文字内容。图片文件名: FILENAME。图片尺寸: WIDTHxHEIGHT像素。请按以下格式输出: 1 如果图片包含表格请用表格格式呈现 2 如果图片包含步骤说明请列出所有步骤 3 如果图片包含表单字段请列出字段名和示例值 4 保留原文的所有细节包括数字日期网址等 5 如果图片是截图请标注关键UI元素的位置如右上角高亮显示等。请直接输出提取的文字，不要有其他解释。"""
         prompt_text = prompt_text.replace("FILENAME", filename).replace("WIDTH", str(width)).replace("HEIGHT", str(height))
 
-        from model.factory import resolve_backend
-
-        if resolve_backend() == "vertex":
-            extracted_text = _extract_image_text_vertex(
-                image_base64, _image_mime_type(filepath), prompt_text
-            )
-        else:
-            extracted_text = _extract_image_text_dashscope(
-                image_base64,
-                prompt_text,
-                rag_conf.get("image_model_name", "qwen-vl-plus"),
-            )
+        extracted_text = _extract_image_text_vertex(
+            image_base64, _image_mime_type(filepath), prompt_text
+        )
 
         if not extracted_text:
             logger.warning(f"[image_loader] Vision model returned no text for {filepath}")

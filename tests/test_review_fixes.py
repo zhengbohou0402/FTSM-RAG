@@ -3,14 +3,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 import rag.vector_store as vector_store_module
 from model import factory as model_factory
 from rag.vector_store import VectorStoreService
 import web_app
-from web_app import _validate_dashscope_base_url, app
+from web_app import app
 
 
 class ApiBoundaryTests(unittest.TestCase):
@@ -30,26 +29,9 @@ class ApiBoundaryTests(unittest.TestCase):
             )
         self.assertEqual(response.status_code, 200)
 
-    def test_only_official_dashscope_endpoints_are_allowed(self) -> None:
-        self.assertEqual(
-            _validate_dashscope_base_url(
-                "https://dashscope-intl.aliyuncs.com/api/v1/"
-            ),
-            "https://dashscope-intl.aliyuncs.com/api/v1",
-        )
-        with self.assertRaises(HTTPException):
-            _validate_dashscope_base_url("https://attacker.example/api/v1")
-
-    def test_runtime_model_factory_rejects_unofficial_endpoint(self) -> None:
-        with (
-            patch.dict(
-                "os.environ",
-                {"DASHSCOPE_BASE_URL": "https://attacker.example/api/v1"},
-                clear=False,
-            ),
-            self.assertRaises(ValueError),
-        ):
-            model_factory._apply_endpoint()
+    def test_model_factory_unifies_on_vertex(self) -> None:
+        self.assertEqual(model_factory.resolve_backend(), "vertex")
+        self.assertEqual(model_factory.resolve_embedding_model_name(), "gemini-embedding-001")
 
 
 class VectorStoreStateTests(unittest.TestCase):

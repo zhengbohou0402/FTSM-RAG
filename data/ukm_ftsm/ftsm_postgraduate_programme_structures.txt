@@ -1,0 +1,14 @@
+Title: FTSM Postgraduate Coursework Programme Structures, Credit Hours & Project I / II Framework
+Source: Faculty of Information Science and Technology (FTSM), UKM (ukm.my/ftsm)
+Category: Official Academic Curriculum — Master's Programmes (硕士学分 / 培养方案 / Projek I & II)
+
+1. Coursework Master's Credit Hour Requirement
+- FTSM coursework Master's programmes—including Master of Computer Science (Sarjana Sains Komputer), Master of Information Technology, Master of Software Technology, Master of Cyber Security, Master of Data Science, and Master of Artificial Intelligence—typically require 40 total credit hours (units) for graduation.
+- Typical Credit Distribution:
+  - Core / Compulsory Courses: 16 to 20 credit hours (including Research Methods in Computing).
+  - Elective / Specialisation Courses: 8 to 12 credit hours depending on the chosen track.
+  - Research Project Component: 12 credit hours total, divided sequentially into Project I and Project II (or an equivalent 8–12 credit dissertation block in mixed-mode tracks).
+
+2. Two-Part Project Structure (Project I & Project II)
+- Project I (4 credit hours; e.g., course codes TH6074 / TTTR6074 / TX6074): Covers research proposal defense, literature review, problem formulation, methodology/system design, and preliminary implementation.
+- Project II (8 credit hours; e.g., course codes TH6078 / TTTR6078 / TX6078): Covers full system development, empirical experimentation and evaluation, Gaya UKM dissertation writing, and final viva voce presentation.

@@ -1,0 +1,123 @@
+{
+  "ranking": [
+    {
+      "name": "BM25",
+      "hits": 72,
+      "mrr": 0.6999988235294118,
+      "multi": 0.5444433333333333,
+      "latency": 0.005619047619047619
+    },
+    {
+      "name": "Dense",
+      "hits": 75,
+      "mrr": 0.7243117647058823,
+      "multi": 0.64833,
+      "latency": 0.7216095238095238
+    },
+    {
+      "name": "Weighted",
+      "hits": 77,
+      "mrr": 0.7429388235294118,
+      "multi": 0.6288866666666667,
+      "latency": 0.7330761904761904
+    },
+    {
+      "name": "RRF",
+      "hits": 78,
+      "mrr": 0.7784305882352941,
+      "multi": 0.6055566666666666,
+      "latency": 0.7106095238095238
+    },
+    {
+      "name": "RRF + Ranker",
+      "hits": 81,
+      "mrr": 0.8356847058823529,
+      "multi": 0.7944433333333333,
+      "latency": 1.1255523809523809
+    }
+  ],
+  "sweep": [
+    {
+      "threshold": 0.8,
+      "hit_rate": 1.0,
+      "false_match_rate": 0.0,
+      "ood_false_accept_rate": 0.05,
+      "tp": 20,
+      "fp": 0,
+      "ood_hits": 1
+    },
+    {
+      "threshold": 0.85,
+      "hit_rate": 1.0,
+      "false_match_rate": 0.0,
+      "ood_false_accept_rate": 0.0,
+      "tp": 20,
+      "fp": 0,
+      "ood_hits": 0
+    },
+    {
+      "threshold": 0.88,
+      "hit_rate": 0.95,
+      "false_match_rate": 0.0,
+      "ood_false_accept_rate": 0.0,
+      "tp": 19,
+      "fp": 0,
+      "ood_hits": 0
+    },
+    {
+      "threshold": 0.9,
+      "hit_rate": 0.95,
+      "false_match_rate": 0.0,
+      "ood_false_accept_rate": 0.0,
+      "tp": 19,
+      "fp": 0,
+      "ood_hits": 0
+    },
+    {
+      "threshold": 0.92,
+      "hit_rate": 0.95,
+      "false_match_rate": 0.0,
+      "ood_false_accept_rate": 0.0,
+      "tp": 19,
+      "fp": 0,
+      "ood_hits": 0
+    },
+    {
+      "threshold": 0.95,
+      "hit_rate": 0.95,
+      "false_match_rate": 0.0,
+      "ood_false_accept_rate": 0.0,
+      "tp": 19,
+      "fp": 0,
+      "ood_hits": 0
+    },
+    {
+      "threshold": 0.97,
+      "hit_rate": 0.9,
+      "false_match_rate": 0.0,
+      "ood_false_accept_rate": 0.0,
+      "tp": 18,
+      "fp": 0,
+      "ood_hits": 0
+    }
+  ],
+  "seconds": [
+    8.478,
+    1.155,
+    1.13
+  ],
+  "bare": 59,
+  "body": 77,
+  "full": 83,
+  "bodyTest": {
+    "wins": 23,
+    "losses": 5,
+    "p": 0.0009122341871261597
+  },
+  "fullTest": {
+    "wins": 25,
+    "losses": 1,
+    "p": 8.046627044677734e-07
+  },
+  "refusals": 19
+}

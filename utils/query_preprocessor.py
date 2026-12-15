@@ -7,12 +7,19 @@
      将用户口语、缩写、马来语输入映射到知识库中使用的标准词汇，
      扩展后的多个查询全部传入检索，取并集，提升召回率
 
+消融实验（论文第四章 4.4.1）：
+  环境变量 FTSM_PREPROCESSOR 控制三档模式（每次调用时读取，便于评测脚本切换）：
+    off       原始查询直接透传，不做任何处理（Raw Query 基线）
+    normalize 仅做繁转简 + NFKC 归一化，不做改写与同义词扩展（+ Normalization 档）
+    full      完整流程：归一化 + 口语改写 + 三语同义词扩展（默认，+ Expansion 档）
+
 用法：
     preprocessor = QueryPreprocessor()
     queries = preprocessor.process("签证怎么续签")
     # -> ["签证怎么续签", "student pass renewal", "permit pelajar"]
 """
 
+import os
 import re
 import unicodedata
 
@@ -34,27 +41,35 @@ NAVIGATION_PATTERNS = (
 
 TOPIC_REWRITE_RULES: tuple[tuple[tuple[str, ...], str], ...] = (
     (
-        ("academic calendar", "calendar", "semester date", "校历", "学年"),
+        ("academic calendar", "calendar", "kalendar akademik", "semester date", "校历", "学年"),
         "academic calendar semester dates registration lecture break examination holiday",
     ),
     (
-        ("timetable", "course schedule", "class schedule", "课程表", "课表", "选课"),
+        ("timetable", "jadual waktu", "jadual", "course schedule", "class schedule", "课程表", "课表", "选课"),
         "course timetable class schedule course mode room coordinator",
     ),
     (
-        ("visa", "student pass", "emgs", "renewal", "续签", "签证"),
+        ("visa", "student pass", "permit pelajar", "emgs", "renewal", "续签", "签证"),
         "student visa renewal student pass EMGS passport required documents PKP",
     ),
     (
-        ("admission", "apply", "requirement", "programme", "program", "申请", "入学"),
+        ("scholarship", "biasiswa", "financial aid", "bantuan kewangan", "奖学金", "助学金"),
+        "UKM scholarship financial aid Malaysia International Scholarship MIS eligibility apply",
+    ),
+    (
+        ("graduation", "convocation", "konvokesyen", "sijil", "cscse", "毕业", "留服认证", "认证"),
+        "UKM FTSM graduation certification convocation CSCSE degree certificate transcript",
+    ),
+    (
+        ("admission", "apply", "permohonan", "kemasukan", "requirement", "programme", "program", "申请", "入学"),
         "FTSM postgraduate admission programme requirements application intake",
     ),
     (
-        ("bus", "route", "campus bus", "bas kampus", "巴士", "公交"),
+        ("bus", "route", "campus bus", "bas kampus", "laluan bas", "巴士", "公交"),
         "UKM campus bus route schedule stop route information",
     ),
     (
-        ("staff", "lecturer", "supervisor", "advisor", "expertise", "导师", "老师"),
+        ("staff", "lecturer", "supervisor", "advisor", "penyelia", "pensyarah", "expertise", "导师", "老师"),
         "FTSM academic staff lecturer supervisor advisor expertise email",
     ),
     (
@@ -62,20 +77,24 @@ TOPIC_REWRITE_RULES: tuple[tuple[tuple[str, ...], str], ...] = (
         "FTSM industrial training internship coordinator contact requirement",
     ),
     (
-        ("facility", "facilities", "service", "lab", "library", "设施"),
+        ("facility", "facilities", "service", "lab", "makmal", "library", "perpustakaan", "设施"),
         "FTSM facilities services laboratory library student facilities",
     ),
     (
-        ("exam", "final exam", "examination", "考试"),
+        ("exam", "final exam", "examination", "peperiksaan", "考试"),
         "final examination schedule exam date venue course",
     ),
     (
-        ("registration", "register", "enrolment", "renewal", "注册"),
-        "student registration renewal course registration required documents",
+        ("holiday", "public holiday", "cuti umum", "假期", "公共假期"),
+        "Malaysia public holidays 2026 2027 Selangor UKM",
     ),
     (
-        ("system", "portal", "smpweb", "folio", "系统"),
-        "UKM student system portal SMPWEB FOLIO academic system",
+        ("registration", "register", "pendaftaran", "enrolment", "体检", "注册"),
+        "student registration renewal health examination medical checkup required documents",
+    ),
+    (
+        ("system", "portal", "smpweb", "folio", "joinukm", "系统"),
+        "UKM student system portal SMPWEB FOLIO JoinUKM academic system",
     ),
 )
 
@@ -290,11 +309,24 @@ class QueryPreprocessor:
 
         支持输入语言：简体中文、繁体中文、English、Bahasa Melayu（混合均可）
 
+        消融实验三档模式由环境变量 FTSM_PREPROCESSOR 控制（off / normalize / full）。
+
         Args:
             query: 用户原始输入
         Returns:
             [主查询, 扩展查询1, 扩展查询2, ...]  至多 1 + max_expansions 条
         """
+        mode = os.getenv("FTSM_PREPROCESSOR", "full").strip().lower()
+        if mode == "off":
+            # Raw Query 基线：完全透传，不归一化、不扩展
+            stripped = query.strip()
+            return [stripped] if stripped else []
+        if mode == "normalize":
+            # + Normalization 档：仅繁转简 + NFKC，无改写、无同义词扩展
+            simplified = self.traditional_to_simplified(query)
+            normalized = self.normalize(simplified)
+            return [normalized] if normalized else []
+
         simplified = self.traditional_to_simplified(query)
         normalized = self.normalize(simplified)
         rewrites = self.rewrite_student_query(normalized)

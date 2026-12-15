@@ -1,0 +1,21 @@
+Title: UKM Digital Services (DigitalUKM / PTM) — SSO, SMPWeb, UKMFolio, eduroam Wi-Fi & IT Helpdesk
+Source: DigitalUKM (formerly Pusat Teknologi Maklumat / PTM), UKM (ukm.my)
+Category: Official Campus IT Services (校园网 / 选课系统 / 邮箱 / 密码重置)
+
+1. Unified Sign-On (SSO@UKM), SMPWeb & Student Email
+- Most UKM student platforms authenticate through SSO@UKM (https://sso.ukm.my/).
+- SMPWeb (https://smp.ukm.my/): Primary student portal for course registration, academic status verification, and examination records. Password recovery is available via the Lupa Katalaluan / Penukaran Katalaluan links on the portal.
+- Student Email: Hosted on Google Workspace via DigitalUKM using institutional SSO credentials.
+
+2. E-Learning Platform (UKMFolio)
+- UKMFolio (https://ukmfolio.ukm.my / UKMFolio V2) hosts lecture notes, assignment submissions, and course announcements.
+- Students locked out of UKMFolio can recover access via the "Forgotten password" option using their matric username or registered UKM email.
+
+3. Campus Wi-Fi (eduroam)
+- UKM Bangi campus provides eduroam wireless access across faculties, PTSL library, and residential colleges.
+- Students connect using their full institutional identity (MatricNumber@ukm.edu.my) and SSO password. Setup guides are published on the Digital4U ICT portal (https://digital4u.ukm.my/) under Capaian Wifi Eduroam.
+
+4. DigitalUKM IT Helpdesk Contacts
+- ICT Service Gateway: https://digital4u.ukm.my/
+- Official IT Helpdesk Email: helpdeskdigital@ukm.edu.my
+- SSO / MyDigital ID Support Hotline: +603-8687 2772.

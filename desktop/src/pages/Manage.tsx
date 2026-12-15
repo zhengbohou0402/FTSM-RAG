@@ -1,22 +1,17 @@
 import { useEffect, useState, useCallback } from "react";
-import { Upload, Button, List, Typography, Card, Space, message, Progress, Popconfirm, Empty, Tag, Tooltip } from "antd";
+import { Upload, Button, List, Typography, Space, message, Progress, Popconfirm, Empty, Tag, Tooltip } from "antd";
 import {
-  ArrowLeftOutlined,
-  BulbFilled,
-  BulbOutlined,
   CloudUploadOutlined,
-  DashboardOutlined,
   DatabaseOutlined,
   DeleteOutlined,
   FileImageOutlined,
   FilePdfOutlined,
   FileTextOutlined,
   ReloadOutlined,
-  SettingOutlined,
 } from "@ant-design/icons";
-import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { Document, TrainingStatus, KnowledgeStats, CacheStats, SchedulerStatus } from "../api/client";
+import GeminiPageShell from "../components/GeminiPageShell";
 import StatsCard from "../components/StatsCard";
 import StatusBadge from "../components/StatusBadge";
 
@@ -67,6 +62,7 @@ export default function Manage({ isDark, onToggleTheme }: Props) {
   const [cache, setCache] = useState<CacheStats | null>(null);
   const [scheduler, setScheduler] = useState<SchedulerStatus | null>(null);
   const [uploading, setUploading] = useState(false);
+
   const indexedCount = docs.filter((doc) => doc.indexed && !doc.stale).length;
   const staleCount = docs.filter((doc) => doc.stale).length;
   const unindexedCount = docs.filter((doc) => (!doc.indexed || doc.stale) && !doc.covered_by).length;
@@ -110,7 +106,9 @@ export default function Manage({ isDark, onToggleTheme }: Props) {
         0: file,
         length: 1,
         item: (idx: number) => (idx === 0 ? file : null),
-        [Symbol.iterator]: function* () { yield file; },
+        [Symbol.iterator]: function* () {
+          yield file;
+        },
       } as unknown as FileList;
       const result = await api.documents.upload(fileList);
       if (result?.errors && result.errors.length > 0) {
@@ -161,45 +159,49 @@ export default function Manage({ isDark, onToggleTheme }: Props) {
   };
 
   const trainStatus: "running" | "idle" | "error" | "success" =
-    training?.running ? "running" :
-    training?.pending ? "running" :
-    training?.last_error ? "error" :
-    training?.last_result === "success" ? "success" : "idle";
+    training?.running || training?.pending
+      ? "running"
+      : training?.last_error
+        ? "error"
+        : training?.last_result === "success"
+          ? "success"
+          : "idle";
 
-  const crawlerStatus: "running" | "idle" | "error" | "success" =
-    scheduler?.running ? "running" :
-    scheduler?.last_error ? "error" :
-    scheduler?.last_success ? "success" : "idle";
+  const crawlerStatus: "running" | "idle" | "error" | "success" = scheduler?.running
+    ? "running"
+    : scheduler?.last_error
+      ? "error"
+      : scheduler?.last_success
+        ? "success"
+        : "idle";
 
   const crawlerLabel =
-            scheduler?.running && scheduler.phase === "indexing" ? "Indexing crawled content" :
-            scheduler?.running ? "Crawling FTSM website" :
-    scheduler?.last_error ? "Update failed" :
-    scheduler?.last_success ? "Updated" : "Idle";
+    scheduler?.running && scheduler.phase === "indexing"
+      ? "Indexing crawled content"
+      : scheduler?.running
+        ? "Crawling FTSM website"
+        : scheduler?.last_error
+          ? "Update failed"
+          : scheduler?.last_success
+            ? "Updated"
+            : "Idle";
 
   return (
-    <div className="admin-shell manage-shell">
-      <div className="admin-header manage-header">
-        <div>
-          <Text type="secondary" className="page-kicker">FTSM-RAG</Text>
-          <h1>Document Management</h1>
-          <p>Review knowledge-base health, add source files, and rebuild the vector index.</p>
-        </div>
-        <Space wrap>
-          <Button icon={isDark ? <BulbFilled /> : <BulbOutlined />} onClick={onToggleTheme}>
-            {isDark ? "Light" : "Dark"}
-          </Button>
-          <Button icon={<ReloadOutlined />} onClick={refreshAll}>Refresh</Button>
-          <Link to="/dashboard"><Button icon={<DashboardOutlined />}>Dashboard</Button></Link>
-          <Link to="/settings"><Button icon={<SettingOutlined />}>Settings</Button></Link>
-          <Link to="/"><Button icon={<ArrowLeftOutlined />}>Back to Chat</Button></Link>
-        </Space>
-      </div>
-
-      <section className="admin-panel manage-status-panel">
+    <GeminiPageShell
+      title="Knowledge Base"
+      subtitle="Inspect indexed documents, upload new UKM FTSM materials, and manage vector indexing."
+      isDark={isDark}
+      onToggleTheme={onToggleTheme}
+      headerActions={
+        <Button shape="round" icon={<ReloadOutlined />} onClick={refreshAll}>
+          Refresh
+        </Button>
+      }
+    >
+      <section className="gemini-surface-card manage-status-panel">
         <div className="manage-status-stack">
           <div className="manage-status-main">
-            <Text type="secondary" className="section-kicker">Website Update</Text>
+            <Text className="section-kicker">Website Update</Text>
             <div className="manage-status-row">
               <StatusBadge status={crawlerStatus} label={crawlerLabel} />
               <Text type="secondary">
@@ -211,14 +213,22 @@ export default function Manage({ isDark, onToggleTheme }: Props) {
             </div>
           </div>
           <div className="manage-status-main">
-            <Text type="secondary" className="section-kicker">Indexing Worker</Text>
+            <Text className="section-kicker">Indexing Worker</Text>
             <div className="manage-status-row">
-              <StatusBadge status={trainStatus} label={
-                training?.running ? "Indexing in progress" :
-                training?.pending ? "Queued" :
-                training?.last_error ? "Indexing failed" :
-                training?.last_result === "success" ? "Ready" : "Idle"
-              } />
+              <StatusBadge
+                status={trainStatus}
+                label={
+                  training?.running
+                    ? "Indexing in progress"
+                    : training?.pending
+                      ? "Queued"
+                      : training?.last_error
+                        ? "Indexing failed"
+                        : training?.last_result === "success"
+                          ? "Ready"
+                          : "Idle"
+                }
+              />
               {training?.last_error && <Text type="danger">{training.last_error}</Text>}
             </div>
           </div>
@@ -226,6 +236,7 @@ export default function Manage({ isDark, onToggleTheme }: Props) {
         <Space wrap className="manage-status-actions">
           <Button
             type="primary"
+            shape="round"
             icon={<ReloadOutlined />}
             onClick={() => handleKnowledgeUpdate(true)}
             loading={scheduler?.running}
@@ -234,6 +245,7 @@ export default function Manage({ isDark, onToggleTheme }: Props) {
             Crawl + Index FTSM
           </Button>
           <Button
+            shape="round"
             icon={<ReloadOutlined />}
             onClick={() => handleKnowledgeUpdate(false)}
             loading={scheduler?.running}
@@ -241,25 +253,34 @@ export default function Manage({ isDark, onToggleTheme }: Props) {
           >
             Crawl Only
           </Button>
-          <Button icon={<DatabaseOutlined />} onClick={handleReindex} loading={training?.running}>
+          <Button
+            shape="round"
+            icon={<DatabaseOutlined />}
+            onClick={handleReindex}
+            loading={training?.running}
+          >
             Re-index all
           </Button>
         </Space>
       </section>
 
       <section className="admin-section manage-section">
-        <Text strong className="section-kicker">Knowledge Base</Text>
+        <Text className="section-kicker">Overview</Text>
         <div className="stats-grid manage-stats-grid">
           <StatsCard label="Documents" value={kb?.document_count ?? "-"} sub="source files" accent="blue" />
           <StatsCard label="Vector Chunks" value={kb?.total_chunks ?? "-"} sub="searchable segments" accent="purple" />
-          <StatsCard label="Indexed Files" value={indexedCount} sub={`${unindexedCount} need indexing`} />
-          <StatsCard label="Stale Files" value={staleCount} sub="changed after indexing" />
+          <StatsCard label="Indexed Files" value={indexedCount} sub={`${unindexedCount} need indexing`} accent="green" />
+          <StatsCard label="Stale Files" value={staleCount} sub="changed after indexing" accent="amber" />
           <StatsCard label="Last Indexed" value={formatIndexed(kb?.last_indexed)} />
         </div>
       </section>
 
       <div className="manage-grid">
-        <Card className="manage-card" title="Upload Files" extra={<Text type="secondary">TXT, PDF, images</Text>}>
+        <section className="gemini-surface-card gemini-card-pad">
+          <div className="panel-title-row">
+            <Text strong style={{ fontSize: 16 }}>Upload Files</Text>
+            <Text type="secondary" style={{ fontSize: 12 }}>TXT, PDF, images</Text>
+          </div>
           <Dragger
             className="manage-upload"
             multiple
@@ -270,7 +291,7 @@ export default function Manage({ isDark, onToggleTheme }: Props) {
           >
             <p className="ant-upload-drag-icon"><CloudUploadOutlined /></p>
             <p className="manage-upload-title">Drop files here or click to upload</p>
-            <p className="manage-upload-hint">Files are saved to the knowledge folder, then the index can be rebuilt.</p>
+            <p className="manage-upload-hint">Files are saved to the knowledge directory for vector indexing.</p>
           </Dragger>
 
           {cache && (
@@ -281,23 +302,18 @@ export default function Manage({ isDark, onToggleTheme }: Props) {
               </div>
               <Progress
                 type="circle"
-                size={62}
+                size={60}
                 percent={Math.round((cache.hit_rate || 0) * 100)}
               />
             </div>
           )}
-        </Card>
+        </section>
 
-        <Card
-          className="manage-card manage-list-card"
-          title="Knowledge Base"
-          extra={
-            <Space>
-              <Text type="secondary">{docs.length} files</Text>
-              <Button icon={<ReloadOutlined />} onClick={refreshAll}>Refresh</Button>
-            </Space>
-          }
-        >
+        <section className="gemini-surface-card gemini-card-pad">
+          <div className="panel-title-row">
+            <Text strong style={{ fontSize: 16 }}>Source Documents</Text>
+            <Text type="secondary" style={{ fontSize: 12 }}>{docs.length} files</Text>
+          </div>
           <List
             className="manage-doc-list"
             dataSource={docs}
@@ -320,7 +336,6 @@ export default function Manage({ isDark, onToggleTheme }: Props) {
                       <span>{doc.chunks || 0} chunks</span>
                       <span>{sourceLabel(doc)}</span>
                       {doc.indexed_at && <span>Indexed {formatIndexed(doc.indexed_at)}</span>}
-                      {doc.index_note && <span>{doc.index_note}</span>}
                     </div>
                   }
                 />
@@ -339,8 +354,8 @@ export default function Manage({ isDark, onToggleTheme }: Props) {
             )}
             locale={{ emptyText: <Empty description="No documents uploaded yet" /> }}
           />
-        </Card>
+        </section>
       </div>
-    </div>
+    </GeminiPageShell>
   );
 }

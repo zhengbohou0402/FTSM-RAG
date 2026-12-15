@@ -1,13 +1,13 @@
 from typing import Any, Callable, Iterator
 
 import time
+from utils.request_metrics import active, ms
 
 from services import conversation_client
 
-# Simulated typing cadence for cache hits: small chunks + short sleeps so a
-# cached answer still feels like a live streamed response instead of a dump.
-_CACHE_CHUNK_CHARS = 6
-_CACHE_CHUNK_DELAY_S = 0.012
+# Fast smooth streaming cadence for cache hits (preserves instant 7.5x speedup).
+_CACHE_CHUNK_CHARS = 24
+_CACHE_CHUNK_DELAY_S = 0.002
 
 
 _EXTRA_REFUSAL_MARKERS = (
@@ -16,7 +16,7 @@ _EXTRA_REFUSAL_MARKERS = (
     "please verify through the official",
     "verify through the official",
     "apologize",
-    "i cannot answer",
+    "i cannot answer", "资料不足", "資料不足", "tidak mencukupi", "无法确认", "無法確認",
 )
 
 
@@ -75,6 +75,8 @@ def stream_chat_answer(
     # ftsm-conversation is the source of truth for history (the local store may
     # not know conversations created there). Fall back to the local store ONLY
     # when ftsm-conversation is unavailable (returned None) or no student_id.
+    metrics = active.get()
+    started = time.perf_counter()
     remote_history = (
         conversation_client.recent_messages(conversation_id, student_id, max_history_turns)
         if student_id
@@ -85,34 +87,45 @@ def stream_chat_answer(
     else:
         recent_history = conversation_store.recent_messages(conversation_id, max_history_turns)
 
+    if metrics is not None:
+        metrics.update(historyMs=ms(started), historyStore="java" if remote_history is not None else "local",
+                       cache="bypass" if recent_history else "miss")
+    started = time.perf_counter()
     namespace = cache_namespace()
     if not recent_history:
         hit, cached_answer = semantic_cache.get(message, namespace=namespace)
-        if hit and cached_answer and "__THINK" not in cached_answer:
-            yield "__THINK__Answering from cache...__ENDTHINK__"
+        if metrics is not None:
+            metrics["cacheMs"] = ms(started)
+        if hit and cached_answer and "__THINK" not in cached_answer and "__THOUGHT" not in cached_answer:
+            if metrics is not None:
+                metrics["cache"] = "hit"
+            yield "__THINK__Semantic Cache Hit (cos ≥ 0.92) — instant grounded response__ENDTHINK__"
             save_history(cached_answer)
-            # Re-stream the cached answer in small chunks so the UI keeps the
-            # same flowing/typing effect as a live LLM response.
             yield from _stream_cached(cached_answer)
             return
 
+    agent_start=time.perf_counter()
     result_chunks: list[str] = []
     had_error = False
     try:
         for chunk in get_agent().execute_stream(message, history=recent_history):
             if not chunk:
                 continue
-            if chunk.startswith("__THINK__"):
+            if chunk.startswith("__THINK__") or chunk.startswith("__THOUGHT__"):
                 yield chunk
                 continue
             result_chunks.append(chunk)
             yield chunk
     except Exception as exc:
         had_error = True
+        if metrics is not None:
+            metrics["error"] = True
         err_msg = f"\n\n[Error] {exc}"
         result_chunks.append(err_msg)
         yield err_msg
 
+    if metrics is not None:
+        metrics["agentMs"] = ms(agent_start)
     final_answer = "".join(result_chunks).strip()
     if final_answer:
         if not had_error and not recent_history and _is_cacheable_answer(final_answer):

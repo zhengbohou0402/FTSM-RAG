@@ -23,7 +23,7 @@ log "installing python (apt)"
 docker exec "$NAME" bash -c "apt-get update -qq && apt-get install -y -qq python3 python3-pip python3-venv curl >/dev/null 2>&1"
 
 log "creating venv + installing python deps (tuna mirror)"
-docker exec "$NAME" bash -c "python3 -m venv /opt/venv && /opt/venv/bin/pip install -q -i https://pypi.tuna.tsinghua.edu.cn/simple fastapi uvicorn[standard] python-multipart Jinja2 PyYAML python-dotenv httpx dashscope langchain langchain-community langchain-core langchain-chroma langchain-text-splitters langgraph langchain-google-vertexai google-auth chromadb numpy rank-bm25 aio-pika pypdf requests beautifulsoup4 opencc-python-reimplemented pillow"
+docker exec "$NAME" bash -c "python3 -m venv /opt/venv && /opt/venv/bin/pip install -q -i https://pypi.tuna.tsinghua.edu.cn/simple fastapi uvicorn[standard] python-multipart PyYAML python-dotenv httpx langchain langchain-community langchain-core langchain-chroma langchain-text-splitters langgraph langchain-google-vertexai google-auth chromadb numpy rank-bm25 aio-pika pypdf requests beautifulsoup4 opencc-python-reimplemented pillow"
 
 log "starting services"
 # stale queue guard: if doc.index.request.queue was ever declared WITHOUT
